@@ -130,7 +130,7 @@ data class Flight(
     }
 
     /** 航线类型：国内 / 地区（港澳台）/ 国际 / 洲际 */
-    val routeKind: RouteKind get() = RouteKind.of(origin.code, destination.code)
+    val routeKind: RouteKind get() = RouteKind.of(origin, destination)
 }
 
 enum class RouteKind(val label: String) {
@@ -139,10 +139,19 @@ enum class RouteKind(val label: String) {
     companion object {
         private val greaterChina = setOf("CN", "HK", "MO", "TW")
 
+        private fun inferRegion(a: AirportRef): String? =
+            Airports.byCode[a.code]?.region ?: when (a.timeZoneID) {
+                "Asia/Shanghai", "Asia/Urumqi", "Asia/Chongqing", "Asia/Harbin" -> "CN"
+                "Asia/Hong_Kong" -> "HK"
+                "Asia/Macau" -> "MO"
+                "Asia/Taipei" -> "TW"
+                else -> null
+            }
+
         /** 规则与 Mac 版小组件一致：同一国家=国内；内地与港澳台之间=地区；跨大洲=洲际；其余=国际 */
-        fun of(a: String, b: String): RouteKind {
-            val ra = Airports.byCode[a]?.region ?: return INTERNATIONAL
-            val rb = Airports.byCode[b]?.region ?: return INTERNATIONAL
+        fun of(a: AirportRef, b: AirportRef): RouteKind {
+            val ra = inferRegion(a) ?: return INTERNATIONAL
+            val rb = inferRegion(b) ?: return INTERNATIONAL
             return when {
                 ra == rb -> DOMESTIC
                 ra in greaterChina && rb in greaterChina -> REGIONAL
@@ -150,6 +159,8 @@ enum class RouteKind(val label: String) {
                 else -> INTERNATIONAL
             }
         }
+
+        fun of(a: String, b: String): RouteKind = of(AirportRef(a), AirportRef(b))
     }
 }
 
