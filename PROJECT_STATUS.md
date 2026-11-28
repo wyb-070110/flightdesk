@@ -1,59 +1,28 @@
-# FlightDesk 项目进展与安卓接力报告
+# FlightDesk 项目状态总览 (v2.0.0)
 
-> 更新时间：2026-11-28 22:59 (Asia/Shanghai)  
-> 源码目录：`~/.junshi/work/flight-app` / `~/Documents/GitHub/flightdesk`
-
----
-
-## 一、项目干了什么（背景与全貌）
-
-**项目名称**：FlightDesk ✈️  
-**项目目标**：轻量级自用航班出行助手（跨 macOS / Android / Cloudflare 云端）。数据接入飞常准官方开放平台，重点解决国内及非国行安卓手机（如三星）在应用休眠后无法及时接收航班动态、起降延误推送的问题。
-
-### 核心功能与架构链路
-1. **Cloudflare Worker 云端服务** (`cloud/flightdesk-worker/`)：
-   - 托管关注列表，后台按距起飞时间自适应轮询飞常准 API。
-   - 状态发生变动时，通过 **ntfy** (FCM 通道) 推送至手机端，即使客户端关闭或休眠也能准时弹窗。
-2. **macOS 原生客户端** (`mac/FlightDesk/`)：
-   - 原生 SwiftUI 界面（支持菜单栏常驻与主窗口查看）。
-   - 展示大圆航线地图轨迹、登机口、值机柜台、行李转盘、前序航班等关键信息。
-   - 配套 Gmail 出票邮件自动导入脚本（Apps Script）。
-3. **桌面小组件重构与 AI 场景生图** (`flight-widget-design` & `flight-widget-nanobanana`)：
-   - 规划了“4 档天色（清晨/白天/黄昏/夜间）× 2 种航程（短途城市天际线 / 洲际地球弧线）”共 8 组背景规范。
-   - 使用 Nano Banana 生成全套高质感插画背景位图，并在文字上下留出半透明暗带，保证白色文字清晰可读。
-4. **Android 客户端开发** (`android/`)：
-   - 原生 Jetpack Compose (Material3) 界面全套移植。
-   - Jetpack Glance 桌面小组件开发与背景适配。
-   - 集成 FCM 消息监听器 (`FlightMessagingService`)。
+> **更新时间**：2026-11-29 02:25 (Asia/Shanghai)  
+> **当前活跃分支**：`anti`（详细技术交接与避坑指南见 [HANDOFF_ANTI.md](HANDOFF_ANTI.md)）
 
 ---
 
-## 二、当前干到哪了（现状盘点）
+## 一、项目定位
 
-目前代码仓库状态为干净的最新版（Commit `93a2da7`），安卓端已具备端到端闭环的基石：
+**FlightDesk** 是一套跨 **macOS + Android（含折叠屏）+ Cloudflare Worker/D1 + Firebase FCM** 的自用航班动态追踪系统。通过云端定时轮询飞常准数据并经由 FCM / ntfy 主动推送，解决移动端后台休眠漏收登机口、延误变动通知的痛点，同时在桌面与手机提供统一视觉语言的行程卡片、中转衔接计算、大圆航线图与起降地天气。
 
-| 模块 | 当前状态 | 详细说明 |
+---
+
+## 二、v2.0.0 各模块完成度盘点
+
+| 模块 | 状态 | 版本 / 说明 |
 | :--- | :---: | :--- |
-| **Compose 前端界面** | ✅ **已就绪** | `HomeScreen`, `SearchScreen`, `DetailScreen`, `SettingsScreen`, `FlightMap` 均已完成。 |
-| **小组件资产** | ✅ **已导入** | 8 组场景图放入 `res/drawable-nodpi/scene_*`，并配置顶部/底部渐变暗带。 |
-| **桌面微件 (Glance)** | ✅ **已实现** | `FlightWidget.kt` 与 WorkManager 后台刷新 `WidgetRefreshWorker.kt` 已接入。 |
-| **网络与数据层** | ✅ **已连通** | `FlightRepo`、`CloudApi`、FCM 推送与设备注册模块完整。 |
-| **Gradle 构建与打包** | ✅ **编译成功** | 基于 OpenJDK 17 构建成功，产出 `app-debug.apk`（约 64MB）。 |
-| **本地运行环境** | ✅ **设备在线** | 本地 `adb` 检测到正在运行的 Android 模拟器 `emulator-5554`。 |
+| **Cloudflare Worker & D1** | ✅ 已上线 | `https://flightdesk.wyb070110.workers.dev`，内置 7,918 座全球 IATA 机场库，配齐飞常准与 FCM 服务账号密钥，已托管 4 趟待出行航班（`MU6734`、`MU2593`、`HU7715`、`HU7931`）。 |
+| **Firebase Hosting & FCM** | ✅ 已上线 | 项目 `flightdesk-e7c73`，Hosting 地址 `https://flightdesk-e7c73.web.app`，Android FCM 通道已打通。 |
+| **macOS 客户端 + Widget** | ✅ 已装机 (`v2.0.0`) | 安装于 `/Applications/FlightDesk.app`；完成 macOS 27 氛围背景重设计、全局 `16pt` 统一圆角、固定长宽比粘连中转条、远期天气今日回退及像素级点击热区/滚动回归验证（17/17 测试通过）。 |
+| **Android 客户端 + Glance** | ✅ 已装机 (`v2.0.0`) | 已通过 `adb` 部署至真机 **Galaxy Z Fold 8 (`SM_F971B`)** 及折叠模拟器；完成 Android 17 M3 Expressive 重写、内外屏 `600dp` 自适应双栏、新图标与双背景、粘连中转条及远期天气回退（4/4 单测通过）。 |
 
 ---
 
-## 三、需要继续干什么（接力路线）
+## 三、下一步建议
 
-后续安卓 APK 开发与落地的关键动作：
-
-### 1. 模拟器部署与功能验证（首要任务）
-- 执行 `adb install -r app/build/outputs/apk/debug/app-debug.apk` 将包推送到 `emulator-5554`。
-- 启动验证应用在空状态、演示数据（Demo Mode）下的页面流畅度，重点检查 Navigation 路由和地图渲染。
-
-### 2. Glance 桌面小组件效果调优
-- 在模拟器桌面添加 FlightDesk 桌面小组件。
-- 验证不同尺寸卡片（2×2 正方形、4×2 中卡片）的排版与文字阴影，确保 Nano Banana 背景与航班数据不发生裁切冲突。
-
-### 3. 云端连接与真机推送联调
-- 配置 Cloudflare Worker 地址，测试向服务端注册 FCM Token 并验证推送端到端是否闭环。
+- 阅读 [HANDOFF_ANTI.md](HANDOFF_ANTI.md) 获取完整架构说明、关键避坑记录、机密恢复方法及四端常用命令。
+- 验收无误后可将 `anti` 分支通过 Pull Request 或本地 `git merge anti` 合并回 `main`，并创建 `v2.0.0` Release 标签。
