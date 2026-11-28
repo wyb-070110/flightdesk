@@ -90,7 +90,7 @@ struct SearchView: View {
                             .textFieldStyle(.roundedBorder)
                             .onSubmit { triggerSearch() }
                     } else {
-                        TextField("出发三字码，如 PVG", text: $originCode)
+                        TextField("出发城市或机场，如 北京 / PEK", text: $originCode)
                             .textFieldStyle(.roundedBorder)
                             .onSubmit { triggerSearch() }
 
@@ -102,7 +102,7 @@ struct SearchView: View {
                         .buttonStyle(.borderless)
                         .help("交换出发与到达机场")
 
-                        TextField("到达三字码，如 PEK", text: $destinationCode)
+                        TextField("到达城市或机场，如 上海 / SHA", text: $destinationCode)
                             .textFieldStyle(.roundedBorder)
                             .onSubmit { triggerSearch() }
                     }
@@ -156,7 +156,7 @@ struct SearchView: View {
             ContentUnavailableView(
                 "输入航班号或航线开始查询",
                 systemImage: "magnifyingglass",
-                description: Text("例如输入 MU5101，或输入 PVG → PEK")
+                description: Text("例如输入 MU5101，或 北京 → 上海（填城市名查所有机场，填三字码只查该机场）")
             )
             .frame(maxWidth: .infinity, maxHeight: .infinity)
         } else if results.isEmpty {

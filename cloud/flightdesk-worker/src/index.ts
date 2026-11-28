@@ -8,6 +8,7 @@ import {
 } from "./variflight";
 import { parseServiceAccount, accessToken, sendToDevice, type FcmMessage } from "./fcm";
 import { airportPlace, fetchForecast, type Place } from "./weather";
+import { resolvePlace } from "./places";
 
 type D1Database = any;
 
@@ -90,7 +91,10 @@ async function route(req: Request, env: Env): Promise<Response> {
       }
       const dep = url.searchParams.get("dep"), arr = url.searchParams.get("arr");
       if (dep && arr) {
-        const flights = await withBudget(env, () => vf(env).flightsByRoute(dep.toUpperCase(), arr.toUpperCase(), date));
+        const from = resolvePlace(dep), to = resolvePlace(arr);
+        if (!from) throw new HttpError(400, `不认识"${dep}"，请填城市名或机场三字码（如 北京 / PEK）`);
+        if (!to) throw new HttpError(400, `不认识"${arr}"，请填城市名或机场三字码（如 上海 / SHA）`);
+        const flights = await withBudget(env, () => vf(env).flightsByRoute(from, to, date));
         return json({ flights: await enrichFlights(env, flights) });
       }
       throw new HttpError(400, "需要 fnum，或 dep + arr");

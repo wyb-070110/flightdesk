@@ -69,12 +69,12 @@ export class VariFlight {
     return items(json).map(d => parseFlight(d, date)).filter((f): f is Flight => !!f);
   }
 
-  async flightsByRoute(from: string, to: string, date: string): Promise<Flight[]> {
-    let list = items(await this.call("flights", { dep: from, arr: to, date })).map(d => parseFlight(d, date)).filter(Boolean) as Flight[];
-    if (list.length === 0) {
-      list = items(await this.call("flights", { depcity: from, arrcity: to, date })).map(d => parseFlight(d, date)).filter(Boolean) as Flight[];
-    }
-    return list;
+  /** 按航线查直飞：每一端可以是城市（查该城市所有机场）或单个机场；只查一次，不再"机场查不到再按城市查"白花一次钱 */
+  async flightsByRoute(from: { code: string; city: boolean }, to: { code: string; city: boolean }, date: string): Promise<Flight[]> {
+    const params: Record<string, string> = { date };
+    params[from.city ? "depcity" : "dep"] = from.code;
+    params[to.city ? "arrcity" : "arr"] = to.code;
+    return items(await this.call("flights", params)).map(d => parseFlight(d, date)).filter(Boolean) as Flight[];
   }
 
   async position(registration: string): Promise<TrackPoint | undefined> {

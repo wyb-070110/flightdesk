@@ -123,7 +123,7 @@ fun SearchScreen(
                 results = if (mode == 0) {
                     FlightRepo.searchByNumber(flightNo.trim().uppercase(), selectedDate)
                 } else {
-                    FlightRepo.searchByRoute(dep.trim().uppercase(), arr.trim().uppercase(), selectedDate)
+                    FlightRepo.searchByRoute(dep.trim(), arr.trim(), selectedDate)
                 }
             } catch (e: Exception) {
                 errorMsg = e.message ?: "查询失败"
@@ -198,10 +198,10 @@ fun SearchScreen(
                         OutlinedTextField(
                             value = dep,
                             onValueChange = { v ->
-                                dep = v.uppercase().filter { it.isLetter() }.take(3)
+                                dep = v.filter { it.isLetter() || it == ' ' }.take(12).let { t -> if (t.all { c -> c.code < 128 }) t.uppercase() else t }
                             },
                             label = { Text("出发") },
-                            placeholder = { Text("PEK") },
+                            placeholder = { Text("北京 / PEK") },
                             singleLine = true,
                             textStyle = TnumStyle.copy(fontSize = 16.sp, fontWeight = FontWeight.SemiBold),
                             keyboardOptions = KeyboardOptions(
@@ -228,10 +228,10 @@ fun SearchScreen(
                         OutlinedTextField(
                             value = arr,
                             onValueChange = { v ->
-                                arr = v.uppercase().filter { it.isLetter() }.take(3)
+                                arr = v.filter { it.isLetter() || it == ' ' }.take(12).let { t -> if (t.all { c -> c.code < 128 }) t.uppercase() else t }
                             },
                             label = { Text("到达") },
-                            placeholder = { Text("SHA") },
+                            placeholder = { Text("上海 / SHA") },
                             singleLine = true,
                             textStyle = TnumStyle.copy(fontSize = 16.sp, fontWeight = FontWeight.SemiBold),
                             keyboardOptions = KeyboardOptions(
@@ -244,6 +244,12 @@ fun SearchScreen(
                             modifier = Modifier.weight(1f),
                         )
                     }
+                    // 北京、上海、东京等城市有多个机场：填城市名查全部，填三字码只查这个机场（云端解析）
+                    Text(
+                        text = "填城市名查该城市所有机场（北京 = 首都 + 大兴），填三字码只查这个机场",
+                        color = scheme.onSurfaceVariant,
+                        fontSize = 12.sp,
+                    )
                 }
 
                 val yesterday = today.minusDays(1)
