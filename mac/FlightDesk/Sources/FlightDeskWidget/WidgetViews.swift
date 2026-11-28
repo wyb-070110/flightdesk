@@ -241,16 +241,27 @@ struct SceneBackground: View {
                         .saturation(isCancelled ? 0.12 : 1.0)
 
                     // Subtle top scrim so background stars/decorations never obscure header text
+                    // 位图背景比矢量亮，顶部标题带和底部时间带各压一层暗色，保证白字对比度
                     LinearGradient(
                         colors: [
-                            Color.black.opacity(0.38),
-                            Color.black.opacity(0.14),
+                            Color.black.opacity(0.45),
+                            Color.black.opacity(0.18),
                             Color.clear
                         ],
                         startPoint: .top,
                         endPoint: .bottom
                     )
-                    .frame(height: 52)
+                    .frame(height: 60)
+
+                    VStack(spacing: 0) {
+                        Spacer(minLength: 0)
+                        LinearGradient(
+                            colors: [Color.clear, Color.black.opacity(0.22), Color.black.opacity(0.5)],
+                            startPoint: .top,
+                            endPoint: .bottom
+                        )
+                        .frame(height: min(80, geo.size.height * 0.45))
+                    }
 
                     if isCancelled {
                         WidgetPalette.cancelledVeil

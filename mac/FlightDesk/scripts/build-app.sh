@@ -56,7 +56,7 @@ PLIST
 
 # 配图素材（与安卓共用的 SVG）
 mkdir -p "$WX/Contents/Resources"
-cp design/widget/assets/*.svg "$WX/Contents/Resources/" 2>/dev/null || echo "警告：design/widget/assets 里没有 SVG"
+cp design/widget/assets/*.svg design/widget/assets/*.jpg "$WX/Contents/Resources/" 2>/dev/null || echo "警告：design/widget/assets 素材不全"
 
 # 先签扩展（带沙盒权限），再签外层 app；不能用 --deep，否则会覆盖扩展的权限
 codesign --force -s - --entitlements Support/Widget.entitlements "$WX"

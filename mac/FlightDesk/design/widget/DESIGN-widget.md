@@ -136,7 +136,11 @@
 
 数据层通过 `flight.visual(at: now)` 输出 `category: FlightCategory` 与 `sceneTime: SceneTime`，结合 `flight.phase: FlightPhase` 决定所有视觉资源。
 
-### 5.1 场景背景图（`scene-{time}-{haul}.svg`）
+### 5.1 场景背景图（`scene-{time}-{haul}.jpg`，SVG 同名备用）
+
+> **混合方案（2026-11-28 定稿）**：8 张场景背景用 Nano Banana 画的位图 `scene-*.jpg`（720×340，JPEG 质量 80，每张约 22KB，共约 180KB），两端共用同一批文件；机型剪影、状态图标继续用 SVG（线条简单、要按状态着色）。同名 `scene-*.svg` 保留为备用：加载时先找 `.jpg`，找不到再用 `.svg`。
+> 位图比矢量亮，所以背景上固定叠两条暗色渐变：顶部 60pt（黑 45% → 18% → 0），底部 min(80pt, 高度 45%)（黑 0 → 22% → 50%）。安卓用同样的数值。
+> 构图规则（重画位图时遵守）：上方 30%、下方 25% 不放亮色元素；画面正中水平带（航线和飞机所在处）不放月亮、太阳等亮点；最亮的天空不比 #4A90D9 更亮。原图是 16:9，按 2.12:1 从中间裁切后缩到 720×340。
 
 - 航程分组：`domestic` / `regional` → **`short`**（平地平线 + 远山/城市轮廓 + 低空积云）；`international` / `intercontinental` → **`long`**（地球曲面大弧地平线 + 晨昏线光晕 + 高空星辰/卷云）。
 - 无航班 / 空状态默认使用：`scene-night-short`。
@@ -226,7 +230,8 @@ Box(modifier = GlanceModifier.fillMaxSize()) {
 > **飞行中进度条注意**：Glance 不支持任意 `GeometryReader` 坐标偏移，可用 `Row` + `GlanceModifier.defaultWeight()` 按整数百分比（如 `weight(progressPct)` 与 `weight(100 - progressPct)`）将左实线、机型 `ImageProvider`、右虚线拼成动态进度条；或者在 `GlanceAppWidget` 更新时用 `Canvas` 离屏绘制一条轻量的航线 `Bitmap` 传给 `ImageProvider(bitmap)`。
 
 ### 7.3 `ImageProvider` 使用分工
-- **矢量场景背景**：`ImageProvider(R.drawable.ic_scene_night_long)`，配合 `ContentScale.Crop`。
+- **场景背景（位图）**：把 `assets/scene-*.jpg` 放进 `res/drawable-nodpi/`（文件名改成 `scene_night_long.jpg` 这样的下划线写法），用 `ImageProvider(R.drawable.scene_night_long)` + `ContentScale.Crop`。资源图由桌面程序自己加载，不占 RemoteViews 的位图内存上限。上下两条暗色渐变用 `res/drawable` 里的 `<shape><gradient>` 叠在上面，数值同 5.1。
+- **场景背景（矢量备用）**：如果不想带位图，`scene-*.svg` 也能导入成 VectorDrawable 使用。
 - **机型剪影与状态图标**：`ImageProvider(R.drawable.ic_plane_wide)` / `ImageProvider(R.drawable.ic_status_delayed)`，配合 `ColorFilter.tint(ColorProvider(colorRes))` 实现动态语义着色（与 SwiftUI `.renderingMode(.template)` 一致）。
 - **大号小组件次要行缩略图**：同样用 `ImageProvider(sceneResId)` 裁剪至 `36.dp × 36.dp` 圆角容器（`cornerRadius(8.dp)`）。
 

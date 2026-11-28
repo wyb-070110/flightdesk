@@ -72,9 +72,12 @@ struct NextFlightWidget: Widget {
     }
 }
 
-/// 读扩展包里的 SVG 素材（design/assets/*.svg，打包时复制到 appex 的 Resources）。
-/// macOS 的 NSImage 原生支持 SVG；安卓端用同一批文件导入成 VectorDrawable。
+/// 读扩展包里的素材（design/widget/assets/，打包时复制到 appex 的 Resources）。
+/// 背景场景优先用 Nano Banana 画的位图 `scene-*.jpg`；没有位图的名字（机型、状态图标）用 SVG。
+/// 安卓端用同一批文件：jpg 放 res/drawable-nodpi，svg 导入成 VectorDrawable。
 enum WidgetAsset {
+    private static let extensions = ["jpg", "svg"]
+
     private static var cache: [String: NSImage] = [:]
 
     static func image(_ name: String) -> Image {
@@ -86,8 +89,13 @@ enum WidgetAsset {
         if let hit = cache[name] { return hit }
         // 渲染测试工具用环境变量指定素材目录；正式运行从扩展包里读
         let devDir = ProcessInfo.processInfo.environment["WIDGET_ASSETS_DIR"]
-        let url = devDir.map { URL(fileURLWithPath: $0).appendingPathComponent("\(name).svg") }
-            ?? Bundle.main.url(forResource: name, withExtension: "svg")
+        let url = extensions.lazy.compactMap { ext -> URL? in
+            if let devDir {
+                let u = URL(fileURLWithPath: devDir).appendingPathComponent("\(name).\(ext)")
+                return FileManager.default.fileExists(atPath: u.path) ? u : nil
+            }
+            return Bundle.main.url(forResource: name, withExtension: ext)
+        }.first
         guard let url, let img = NSImage(contentsOf: url) else { return nil }
         cache[name] = img
         return img
