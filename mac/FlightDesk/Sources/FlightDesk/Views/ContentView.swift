@@ -8,6 +8,8 @@ struct ContentView: View {
 
     @State private var selectedFlightID: String?
     @State private var didAutoSelect = false
+    @State private var sidebarWidth: CGFloat = 312
+    @State private var dragStartWidth: CGFloat?
 
     /// 将连续中转的航班归入同一行程组；组内 spacing = 0 让中转条紧贴上下行程卡，组间留白区分独立行程
     private struct JourneySegment: Identifiable {
@@ -36,10 +38,20 @@ struct ContentView: View {
     }
 
     var body: some View {
-        NavigationSplitView {
+        HStack(spacing: 0) {
             sidebarContent
-                .navigationSplitViewColumnWidth(min: 288, ideal: 316, max: 380)
-        } detail: {
+                .frame(width: sidebarWidth)
+                .frame(maxHeight: .infinity)
+                .background {
+                    ZStack {
+                        Color(nsColor: .windowBackgroundColor)
+                        Rectangle().fill(.ultraThinMaterial)
+                    }
+                    .ignoresSafeArea()
+                }
+
+            sidebarResizeDivider
+
             Group {
                 if let flightID = selectedFlightID {
                     FlightDetailView(flightID: flightID)
@@ -50,12 +62,12 @@ struct ContentView: View {
             .frame(maxWidth: .infinity, maxHeight: .infinity)
             .background { MacAtmosphericBackdrop() }
         }
-        .navigationSplitViewStyle(.balanced)
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
         .onAppear { autoSelectIfNeeded() }
         .onChange(of: store.upcoming.map(\.id)) { _, _ in autoSelectIfNeeded() }
         .onChange(of: selectedFlightID) { _, newValue in onSelectionChange?(newValue) }
         .toolbar {
-            ToolbarItem(placement: .automatic) {
+            ToolbarItem(placement: .primaryAction) {
                 Button {
                     selectedFlightID = nil
                 } label: {
@@ -63,7 +75,7 @@ struct ContentView: View {
                 }
                 .help("按航班号或航线查询新航班")
             }
-            ToolbarItem(placement: .automatic) {
+            ToolbarItem(placement: .primaryAction) {
                 Button {
                     Task {
                         await store.refreshAll()
@@ -82,6 +94,36 @@ struct ContentView: View {
         }
     }
 
+    private var sidebarResizeDivider: some View {
+        ZStack {
+            Rectangle()
+                .fill(Color.primary.opacity(colorScheme == .dark ? 0.12 : 0.08))
+                .frame(width: 1)
+                .ignoresSafeArea()
+        }
+        .frame(width: 5)
+        .frame(maxHeight: .infinity)
+        .contentShape(Rectangle())
+        .onHover { inside in
+            if inside {
+                NSCursor.resizeLeftRight.push()
+            } else {
+                NSCursor.pop()
+            }
+        }
+        .gesture(
+            DragGesture(minimumDistance: 1, coordinateSpace: .global)
+                .onChanged { value in
+                    let base = dragStartWidth ?? sidebarWidth
+                    if dragStartWidth == nil { dragStartWidth = sidebarWidth }
+                    sidebarWidth = min(380, max(280, base + value.translation.width))
+                }
+                .onEnded { _ in
+                    dragStartWidth = nil
+                }
+        )
+    }
+
     private func autoSelectIfNeeded() {
         guard !didAutoSelect else { return }
         if selectedFlightID == nil, let first = store.upcoming.first {
@@ -92,6 +134,9 @@ struct ContentView: View {
 
     private var sidebarContent: some View {
         VStack(spacing: 0) {
+            // 阻断 ScrollView 自动吞并顶部 Toolbar ScrollPocket，确保视觉渲染坐标与点击命中坐标 1:1 严格对齐
+            Color.clear.frame(height: 1)
+
             if store.isUsingDemo {
                 HStack(alignment: .top, spacing: 6) {
                     Image(systemName: "info.circle.fill")
