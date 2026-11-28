@@ -54,8 +54,10 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.compose.foundation.lazy.itemsIndexed
 import app.flightdesk.data.FlightRepo
 import app.flightdesk.data.MailFlight
+import app.flightdesk.data.TransferDetector
 import app.flightdesk.util.TimeFmt
 import kotlinx.coroutines.launch
 import java.time.LocalDate
@@ -348,12 +350,25 @@ fun HomeScreen(
                         }
                     }
                 } else {
-                    items(watched, key = { it.id }) { w ->
-                        FlightCard(
-                            w = w,
-                            onClick = { onOpenFlight(w.id) },
-                            selected = selectedFlightId == w.id,
-                        )
+                    itemsIndexed(watched, key = { _, it -> it.id }) { index, w ->
+                        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                            if (index > 0) {
+                                val transfer = remember(watched[index - 1].flight, w.flight) {
+                                    TransferDetector.between(watched[index - 1].flight, w.flight)
+                                }
+                                if (transfer != null) {
+                                    TransferConnector(
+                                        info = transfer,
+                                        modifier = Modifier.padding(horizontal = 6.dp),
+                                    )
+                                }
+                            }
+                            FlightCard(
+                                w = w,
+                                onClick = { onOpenFlight(w.id) },
+                                selected = selectedFlightId == w.id,
+                            )
+                        }
                     }
                 }
 

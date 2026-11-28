@@ -85,7 +85,25 @@ struct ContentView: View {
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
             } else {
                 List(selection: $selectedFlightID) {
-                    ForEach(store.upcoming) { watched in
+                    let list = store.upcoming
+                    ForEach(Array(list.enumerated()), id: \.element.id) { index, watched in
+                        if index > 0, let transfer = TransferDetector.between(list[index - 1].flight, watched.flight) {
+                            HStack(spacing: 6) {
+                                Image(systemName: "arrow.triangle.branch")
+                                    .font(.caption2)
+                                Text("\(transfer.titleText) · \(transfer.airportLabel) \(transfer.durationText)")
+                                    .font(.caption2.weight(.medium))
+                                    .lineLimit(1)
+                                Spacer()
+                                Text(transfer.urgency.label)
+                                    .font(.caption2.weight(.semibold))
+                            }
+                            .foregroundStyle(transfer.urgency.color)
+                            .padding(.horizontal, 8)
+                            .padding(.vertical, 4)
+                            .background(transfer.urgency.color.opacity(0.12), in: RoundedRectangle(cornerRadius: 8))
+                            .listRowSeparator(.hidden)
+                        }
                         sidebarRow(watched)
                             .tag(watched.id)
                             .contextMenu {

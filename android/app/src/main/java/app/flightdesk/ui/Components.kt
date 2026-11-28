@@ -21,6 +21,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.Login
 import androidx.compose.material.icons.rounded.AccessTime
 import androidx.compose.material.icons.rounded.Cancel
+import androidx.compose.material.icons.rounded.ConnectingAirports
 import androidx.compose.material.icons.rounded.Flight
 import androidx.compose.material.icons.rounded.FlightLand
 import androidx.compose.material.icons.rounded.FlightTakeoff
@@ -47,6 +48,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import app.flightdesk.data.Phase
 import app.flightdesk.data.RouteKind
+import app.flightdesk.data.TransferInfo
 import app.flightdesk.data.Watched
 import app.flightdesk.util.TimeFmt
 import app.flightdesk.util.situation
@@ -363,6 +365,65 @@ fun FlightCard(
                         maxLines = 1,
                     )
                 }
+            }
+        }
+    }
+}
+
+@Composable
+fun TransferConnector(info: TransferInfo, modifier: Modifier = Modifier) {
+    val pair = FlightTheme.semantic.tone(info.urgency.tone)
+    val scheme = MaterialTheme.colorScheme
+    Surface(
+        modifier = modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(18.dp),
+        color = pair.container.copy(alpha = if (FlightTheme.semantic.isDark) 0.78f else 0.88f),
+        contentColor = pair.content,
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 14.dp, vertical = 10.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
+            Icon(
+                imageVector = Icons.Rounded.ConnectingAirports,
+                contentDescription = null,
+                modifier = Modifier.size(18.dp),
+            )
+            Column(
+                modifier = Modifier.weight(1f),
+                verticalArrangement = Arrangement.spacedBy(2.dp),
+            ) {
+                Text(
+                    text = "${info.airportLabel}中转 · ${info.durationText}",
+                    style = MaterialTheme.typography.labelLarge.merge(TnumStyle).copy(fontWeight = FontWeight.SemiBold),
+                    maxLines = 1,
+                )
+                val sub = listOfNotNull(
+                    info.titleText,
+                    info.terminalNote,
+                ).joinToString(" · ")
+                Text(
+                    text = sub,
+                    color = pair.content.copy(alpha = 0.82f),
+                    style = MaterialTheme.typography.labelSmall.merge(TnumStyle),
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+            Surface(
+                shape = CircleShape,
+                color = pair.content.copy(alpha = if (FlightTheme.semantic.isDark) 0.22f else 0.14f),
+                contentColor = pair.content,
+            ) {
+                Text(
+                    text = info.urgency.label,
+                    style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
+                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 3.dp),
+                    maxLines = 1,
+                )
             }
         }
     }
