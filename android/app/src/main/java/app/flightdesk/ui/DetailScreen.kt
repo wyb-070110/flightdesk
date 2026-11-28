@@ -1,6 +1,5 @@
 package app.flightdesk.ui
 
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -17,19 +16,20 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material.icons.filled.Info
-import androidx.compose.material.icons.filled.MoreVert
-import androidx.compose.material.icons.filled.Refresh
+import androidx.compose.material.icons.automirrored.rounded.ArrowBack
+import androidx.compose.material.icons.rounded.Info
+import androidx.compose.material.icons.rounded.MoreVert
+import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -46,6 +46,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextDecoration
@@ -73,10 +74,14 @@ import java.time.ZoneId
 fun DetailScreen(
     id: String,
     onBack: () -> Unit,
+    showBackButton: Boolean = true,
 ) {
     val watchedList by FlightRepo.watched.collectAsStateWithLifecycle()
     val w = watchedList.find { it.id == id }
+    val scheme = MaterialTheme.colorScheme
+    val semantic = FlightTheme.semantic
     val scope = rememberCoroutineScope()
+    val scrollBehavior = TopAppBarDefaults.pinnedScrollBehavior()
 
     var refreshing by remember { mutableStateOf(false) }
     var menuExpanded by remember { mutableStateOf(false) }
@@ -84,22 +89,20 @@ fun DetailScreen(
 
     if (w == null) {
         Scaffold(
-            containerColor = FD.Background,
+            containerColor = FlightTheme.pageBackground,
             topBar = {
                 TopAppBar(
-                    title = { Text("航班详情") },
+                    title = { Text("航班详情", fontWeight = FontWeight.Bold) },
                     navigationIcon = {
                         IconButton(onClick = onBack) {
                             Icon(
-                                imageVector = Icons.AutoMirrored.Filled.ArrowBack,
+                                imageVector = Icons.AutoMirrored.Rounded.ArrowBack,
                                 contentDescription = "返回",
                             )
                         }
                     },
                     colors = TopAppBarDefaults.topAppBarColors(
-                        containerColor = FD.Background,
-                        titleContentColor = FD.TextPrimary,
-                        navigationIconContentColor = FD.TextPrimary,
+                        containerColor = FlightTheme.pageBackground,
                     ),
                 )
             },
@@ -112,8 +115,8 @@ fun DetailScreen(
             ) {
                 Text(
                     text = "航班已移除",
-                    color = FD.TextSecondary,
-                    fontSize = 15.sp,
+                    color = scheme.onSurfaceVariant,
+                    style = MaterialTheme.typography.bodyLarge,
                 )
             }
         }
@@ -122,7 +125,6 @@ fun DetailScreen(
 
     val flight = w.flight
 
-    // 独立加载出发、到达机场天气
     var originWeather by remember(flight.origin.code) { mutableStateOf<WeatherState>(WeatherState.Loading) }
     var destWeather by remember(flight.destination.code) { mutableStateOf<WeatherState>(WeatherState.Loading) }
 
@@ -145,22 +147,25 @@ fun DetailScreen(
     }
 
     Scaffold(
-        containerColor = FD.Background,
+        modifier = Modifier.nestedScroll(scrollBehavior.nestedScrollConnection),
+        containerColor = if (showBackButton) Color.Transparent else FlightTheme.pageBackground.copy(alpha = 0.86f),
         topBar = {
             TopAppBar(
                 title = {
                     Text(
                         text = flight.flightNo,
                         fontWeight = FontWeight.Bold,
-                        style = TnumStyle,
+                        style = MaterialTheme.typography.titleLarge.merge(TnumStyle),
                     )
                 },
                 navigationIcon = {
-                    IconButton(onClick = onBack) {
-                        Icon(
-                            imageVector = Icons.AutoMirrored.Filled.ArrowBack,
-                            contentDescription = "返回",
-                        )
+                    if (showBackButton) {
+                        IconButton(onClick = onBack) {
+                            Icon(
+                                imageVector = Icons.AutoMirrored.Rounded.ArrowBack,
+                                contentDescription = "返回",
+                            )
+                        }
                     }
                 },
                 actions = {
@@ -172,7 +177,6 @@ fun DetailScreen(
                             CircularProgressIndicator(
                                 modifier = Modifier.size(20.dp),
                                 strokeWidth = 2.dp,
-                                color = FD.Accent,
                             )
                         }
                     } else {
@@ -192,7 +196,7 @@ fun DetailScreen(
                             },
                         ) {
                             Icon(
-                                imageVector = Icons.Default.Refresh,
+                                imageVector = Icons.Rounded.Refresh,
                                 contentDescription = "刷新",
                             )
                         }
@@ -201,20 +205,19 @@ fun DetailScreen(
                     Box {
                         IconButton(onClick = { menuExpanded = true }) {
                             Icon(
-                                imageVector = Icons.Default.MoreVert,
+                                imageVector = Icons.Rounded.MoreVert,
                                 contentDescription = "更多",
                             )
                         }
                         DropdownMenu(
                             expanded = menuExpanded,
                             onDismissRequest = { menuExpanded = false },
-                            containerColor = FD.SurfaceHigh,
                         ) {
                             DropdownMenuItem(
                                 text = {
                                     Text(
                                         text = "取消关注",
-                                        color = FD.Red,
+                                        color = scheme.error,
                                         fontWeight = FontWeight.Medium,
                                     )
                                 },
@@ -235,11 +238,10 @@ fun DetailScreen(
                     }
                 },
                 colors = TopAppBarDefaults.topAppBarColors(
-                    containerColor = FD.Background,
-                    titleContentColor = FD.TextPrimary,
-                    navigationIconContentColor = FD.TextPrimary,
-                    actionIconContentColor = FD.TextSecondary,
+                    containerColor = Color.Transparent,
+                    scrolledContainerColor = scheme.surfaceContainer.copy(alpha = 0.92f),
                 ),
+                scrollBehavior = scrollBehavior,
             )
         },
     ) { padding ->
@@ -247,84 +249,72 @@ fun DetailScreen(
             modifier = Modifier
                 .fillMaxSize()
                 .padding(padding),
-            contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 32.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp),
+            contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 36.dp),
+            verticalArrangement = Arrangement.spacedBy(14.dp),
         ) {
             if (actionError != null) {
                 item(key = "action_error") {
                     Surface(
                         modifier = Modifier.fillMaxWidth(),
-                        shape = RoundedCornerShape(12.dp),
-                        color = FD.Red.copy(alpha = 0.14f),
-                        border = BorderStroke(1.dp, FD.Red.copy(alpha = 0.4f)),
+                        shape = RoundedCornerShape(18.dp),
+                        color = scheme.errorContainer,
+                        contentColor = scheme.onErrorContainer,
                     ) {
                         Text(
                             text = actionError!!,
-                            color = FD.Red,
-                            fontSize = 13.sp,
-                            modifier = Modifier.padding(12.dp),
+                            style = MaterialTheme.typography.bodyMedium,
+                            modifier = Modifier.padding(14.dp),
                         )
                     }
                 }
             }
 
-            // 头部：航班号大字、航司、机型、RouteBadge、PhaseBadge、延误标签
             item(key = "header") {
                 FlightHeader(flight)
             }
 
-            // 航程卡
             item(key = "route_card") {
                 RouteCard(flight)
             }
 
-            // 一句话现状
             item(key = "situation") {
-                val toneColor = FD.tone(flight.phase.tone)
+                val pair = semantic.tone(flight.phase.tone)
                 Surface(
                     modifier = Modifier.fillMaxWidth(),
-                    shape = RoundedCornerShape(14.dp),
-                    color = toneColor.copy(alpha = 0.14f),
-                    border = BorderStroke(1.dp, toneColor.copy(alpha = 0.35f)),
+                    shape = RoundedCornerShape(20.dp),
+                    color = pair.container,
+                    contentColor = pair.content,
                 ) {
                     Row(
-                        modifier = Modifier.padding(horizontal = 14.dp, vertical = 12.dp),
+                        modifier = Modifier.padding(horizontal = 16.dp, vertical = 14.dp),
                         verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        horizontalArrangement = Arrangement.spacedBy(10.dp),
                     ) {
                         Icon(
-                            imageVector = Icons.Default.Info,
+                            imageVector = Icons.Rounded.Info,
                             contentDescription = null,
-                            tint = toneColor,
-                            modifier = Modifier.size(18.dp),
+                            modifier = Modifier.size(20.dp),
                         )
                         Text(
                             text = flight.situation(),
-                            color = FD.TextPrimary,
-                            fontSize = 15.sp,
-                            fontWeight = FontWeight.SemiBold,
-                            style = TnumStyle,
+                            style = MaterialTheme.typography.titleSmall.merge(TnumStyle),
                         )
                     }
                 }
             }
 
-            // 信息网格（两列卡片）
             item(key = "info_grid") {
                 InfoGrid(flight)
             }
 
-            // 更多信息（飞常准附加字段，只显示有数据的项）
             flight.extra?.let { extra ->
                 item(key = "extra") { ExtraSection(flight, extra) }
             }
 
-            // 前序航班卡
             item(key = "previous") {
                 PreviousFlightCard(flight.previous)
             }
 
-            // 地图
             item(key = "map") {
                 FlightMap(
                     flight = flight,
@@ -332,13 +322,12 @@ fun DetailScreen(
                     modifier = Modifier
                         .fillMaxWidth()
                         .height(260.dp)
-                        .clip(RoundedCornerShape(16.dp)),
+                        .clip(RoundedCornerShape(24.dp)),
                 )
             }
 
-            // 天气
             item(key = "weather") {
-                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                     AirportWeatherCard(
                         airport = flight.origin,
                         label = "出发地天气",
@@ -352,7 +341,6 @@ fun DetailScreen(
                 }
             }
 
-            // 底部更新时间与错误信息
             item(key = "footer") {
                 Column(
                     modifier = Modifier
@@ -362,17 +350,22 @@ fun DetailScreen(
                     verticalArrangement = Arrangement.spacedBy(6.dp),
                 ) {
                     val updatedAt = flight.lastUpdated?.let(::parseInstant)
-                    Text(
-                        text = "更新于 ${TimeFmt.relative(updatedAt)}",
-                        color = FD.TextTertiary,
-                        fontSize = 12.sp,
-                        style = TnumStyle,
-                    )
+                    Surface(
+                        shape = CircleShape,
+                        color = scheme.surfaceContainerHigh,
+                    ) {
+                        Text(
+                            text = "更新于 ${TimeFmt.relative(updatedAt)}",
+                            color = scheme.onSurfaceVariant,
+                            style = MaterialTheme.typography.labelSmall.merge(TnumStyle),
+                            modifier = Modifier.padding(horizontal = 14.dp, vertical = 6.dp),
+                        )
+                    }
                     if (!w.lastError.isNullOrBlank()) {
                         Text(
                             text = w.lastError,
-                            color = FD.Red,
-                            fontSize = 12.sp,
+                            color = scheme.error,
+                            style = MaterialTheme.typography.labelSmall,
                             textAlign = TextAlign.Center,
                         )
                     }
@@ -384,6 +377,7 @@ fun DetailScreen(
 
 @Composable
 private fun FlightHeader(flight: Flight) {
+    val scheme = MaterialTheme.colorScheme
     val isCancelled = flight.phase == Phase.CANCELLED
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Row(
@@ -393,10 +387,8 @@ private fun FlightHeader(flight: Flight) {
         ) {
             Text(
                 text = flight.flightNo,
-                color = FD.TextPrimary,
-                fontSize = 28.sp,
-                fontWeight = FontWeight.Bold,
-                style = TnumStyle.copy(
+                color = scheme.onSurface,
+                style = MaterialTheme.typography.displaySmall.merge(TnumStyle).copy(
                     textDecoration = if (isCancelled) TextDecoration.LineThrough else TextDecoration.None,
                 ),
             )
@@ -416,8 +408,8 @@ private fun FlightHeader(flight: Flight) {
             if (meta.isNotEmpty()) {
                 Text(
                     text = meta,
-                    color = FD.TextSecondary,
-                    fontSize = 13.sp,
+                    color = scheme.onSurfaceVariant,
+                    style = MaterialTheme.typography.bodyMedium,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                     modifier = Modifier.weight(1f, fill = false),
@@ -431,6 +423,7 @@ private fun FlightHeader(flight: Flight) {
 
 @Composable
 private fun RouteCard(flight: Flight) {
+    val scheme = MaterialTheme.colorScheme
     val depZone = flight.origin.zone
     val arrZone = flight.destination.zone
     val depPlannedOrBest = flight.departure.plannedAt ?: flight.departure.best
@@ -442,28 +435,23 @@ private fun RouteCard(flight: Flight) {
     val durationStr = TimeFmt.duration(flight.departure.best, flight.arrival.best)
     val zoneDiffStr = TimeFmt.zoneDiff(flight)
     val progress = flight.progress().toFloat().coerceIn(0f, 1f)
-    val activeColor = FD.tone(flight.phase.tone)
+    val activeColor = FlightTheme.semantic.tone(flight.phase.tone).content
 
     Surface(
         modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(16.dp),
-        color = FD.Surface,
-        border = BorderStroke(1.dp, FD.Line),
+        shape = RoundedCornerShape(28.dp),
+        color = FlightTheme.cardContainer,
     ) {
         Column(
-            modifier = Modifier.padding(16.dp),
-            verticalArrangement = Arrangement.spacedBy(14.dp),
+            modifier = Modifier.padding(20.dp),
+            verticalArrangement = Arrangement.spacedBy(16.dp),
         ) {
-            // 标题行
             Text(
                 text = "出发 · $dateStr（当地）",
-                color = FD.TextSecondary,
-                fontSize = 12.sp,
-                fontWeight = FontWeight.Medium,
-                style = TnumStyle,
+                color = scheme.onSurfaceVariant,
+                style = MaterialTheme.typography.labelLarge.merge(TnumStyle),
             )
 
-            // 出发 / 进度 / 到达
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 verticalAlignment = Alignment.CenterVertically,
@@ -483,10 +471,8 @@ private fun RouteCard(flight: Flight) {
                     if (durationStr != null) {
                         Text(
                             text = durationStr,
-                            color = FD.TextSecondary,
-                            fontSize = 12.sp,
-                            fontWeight = FontWeight.Medium,
-                            style = TnumStyle,
+                            color = scheme.onSurfaceVariant,
+                            style = MaterialTheme.typography.labelMedium.merge(TnumStyle),
                         )
                     }
                     FlightProgressTrack(
@@ -497,9 +483,8 @@ private fun RouteCard(flight: Flight) {
                     if (zoneDiffStr != null) {
                         Text(
                             text = "时差 $zoneDiffStr",
-                            color = FD.TextTertiary,
-                            fontSize = 11.sp,
-                            style = TnumStyle,
+                            color = scheme.outline,
+                            style = MaterialTheme.typography.labelSmall.merge(TnumStyle),
                         )
                     }
                 }
@@ -511,29 +496,35 @@ private fun RouteCard(flight: Flight) {
                 )
             }
 
-            HorizontalDivider(color = FD.Line)
-
-            // 两列时间：计划 / 预计 / 实际
-            Row(
+            // 内嵌色阶时间区块
+            Surface(
                 modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(16.dp),
+                shape = RoundedCornerShape(20.dp),
+                color = FlightTheme.innerContainer,
             ) {
-                TimesColumn(
-                    title = "出发（${flight.origin.code}）",
-                    times = flight.departure,
-                    zone = depZone,
-                    base = null,
-                    baseZone = null,
-                    modifier = Modifier.weight(1f),
-                )
-                TimesColumn(
-                    title = "到达（${flight.destination.code}）",
-                    times = flight.arrival,
-                    zone = arrZone,
-                    base = depPlannedOrBest,
-                    baseZone = depZone,
-                    modifier = Modifier.weight(1f),
-                )
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(14.dp),
+                    horizontalArrangement = Arrangement.spacedBy(16.dp),
+                ) {
+                    TimesColumn(
+                        title = "出发（${flight.origin.code}）",
+                        times = flight.departure,
+                        zone = depZone,
+                        base = null,
+                        baseZone = null,
+                        modifier = Modifier.weight(1f),
+                    )
+                    TimesColumn(
+                        title = "到达（${flight.destination.code}）",
+                        times = flight.arrival,
+                        zone = arrZone,
+                        base = depPlannedOrBest,
+                        baseZone = depZone,
+                        modifier = Modifier.weight(1f),
+                    )
+                }
             }
         }
     }
@@ -545,6 +536,7 @@ private fun AirportColumn(
     alignEnd: Boolean,
     modifier: Modifier = Modifier,
 ) {
+    val scheme = MaterialTheme.colorScheme
     val alignment = if (alignEnd) Alignment.End else Alignment.Start
     val textAlign = if (alignEnd) TextAlign.End else TextAlign.Start
     Column(
@@ -554,17 +546,18 @@ private fun AirportColumn(
     ) {
         Text(
             text = airport.code,
-            color = FD.TextPrimary,
-            fontSize = 28.sp,
-            fontWeight = FontWeight.Bold,
-            style = TnumStyle,
+            color = scheme.onSurface,
+            style = MaterialTheme.typography.headlineMedium.merge(TnumStyle).copy(
+                fontSize = 30.sp,
+                fontWeight = FontWeight.ExtraBold,
+                letterSpacing = (-0.5).sp,
+            ),
             textAlign = textAlign,
         )
         Text(
             text = airport.city ?: airport.displayName,
-            color = FD.TextPrimary,
-            fontSize = 13.sp,
-            fontWeight = FontWeight.Medium,
+            color = scheme.onSurface,
+            style = MaterialTheme.typography.bodySmall.copy(fontWeight = FontWeight.SemiBold),
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
             textAlign = textAlign,
@@ -572,8 +565,8 @@ private fun AirportColumn(
         if (!airport.name.isNullOrBlank() && airport.name != airport.city) {
             Text(
                 text = airport.name,
-                color = FD.TextSecondary,
-                fontSize = 11.sp,
+                color = scheme.onSurfaceVariant,
+                style = MaterialTheme.typography.labelSmall,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
                 textAlign = textAlign,
@@ -582,10 +575,8 @@ private fun AirportColumn(
         if (!airport.terminal.isNullOrBlank()) {
             Text(
                 text = "航站楼 ${airport.terminal}",
-                color = FD.Accent,
-                fontSize = 11.sp,
-                fontWeight = FontWeight.SemiBold,
-                style = TnumStyle,
+                color = scheme.primary,
+                style = MaterialTheme.typography.labelSmall.merge(TnumStyle).copy(fontWeight = FontWeight.SemiBold),
                 textAlign = textAlign,
             )
         }
@@ -601,11 +592,12 @@ private fun TimesColumn(
     baseZone: ZoneId?,
     modifier: Modifier = Modifier,
 ) {
+    val scheme = MaterialTheme.colorScheme
+    val semantic = FlightTheme.semantic
     val planned = times.plannedAt
     val estimated = times.estimatedAt
     val actual = times.actualAt
 
-    // 最可信的那个加粗：实际 > 预计 > 计划
     val bestKey = when {
         actual != null -> "actual"
         estimated != null -> "estimated"
@@ -626,27 +618,26 @@ private fun TimesColumn(
     ) {
         Text(
             text = title,
-            color = FD.TextTertiary,
-            fontSize = 11.sp,
-            fontWeight = FontWeight.Medium,
+            color = scheme.onSurfaceVariant,
+            style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.SemiBold),
         )
         TimeRow(
             label = "计划",
             value = fmt(planned),
             isPrimary = bestKey == "planned",
-            highlightColor = FD.TextPrimary,
+            highlightColor = scheme.onSurface,
         )
         TimeRow(
             label = "预计",
             value = fmt(estimated),
             isPrimary = bestKey == "estimated",
-            highlightColor = if (delayed) FD.Orange else FD.TextPrimary,
+            highlightColor = if (delayed) semantic.warning.content else scheme.onSurface,
         )
         TimeRow(
             label = "实际",
             value = fmt(actual),
             isPrimary = bestKey == "actual",
-            highlightColor = if (delayed) FD.Orange else FD.Green,
+            highlightColor = if (delayed) semantic.warning.content else semantic.onTime.content,
         )
     }
 }
@@ -658,6 +649,7 @@ private fun TimeRow(
     isPrimary: Boolean,
     highlightColor: Color,
 ) {
+    val scheme = MaterialTheme.colorScheme
     Row(
         modifier = Modifier.fillMaxWidth(),
         horizontalArrangement = Arrangement.SpaceBetween,
@@ -665,26 +657,28 @@ private fun TimeRow(
     ) {
         Text(
             text = label,
-            color = if (isPrimary) FD.TextPrimary else FD.TextSecondary,
-            fontSize = 12.sp,
-            fontWeight = if (isPrimary) FontWeight.SemiBold else FontWeight.Normal,
+            color = if (isPrimary) scheme.onSurface else scheme.onSurfaceVariant,
+            style = MaterialTheme.typography.labelMedium.copy(
+                fontWeight = if (isPrimary) FontWeight.SemiBold else FontWeight.Normal,
+            ),
         )
         Text(
             text = value,
             color = when {
-                value == "--" -> FD.TextTertiary
+                value == "--" -> scheme.outline
                 isPrimary -> highlightColor
-                else -> FD.TextSecondary
+                else -> scheme.onSurfaceVariant
             },
-            fontSize = if (isPrimary) 15.sp else 13.sp,
-            fontWeight = if (isPrimary) FontWeight.Bold else FontWeight.Normal,
-            style = TnumStyle,
+            style = (if (isPrimary) MaterialTheme.typography.titleSmall else MaterialTheme.typography.bodySmall)
+                .merge(TnumStyle)
+                .copy(fontWeight = if (isPrimary) FontWeight.Bold else FontWeight.Normal),
         )
     }
 }
 
 @Composable
 private fun InfoGrid(flight: Flight) {
+    val scheme = MaterialTheme.colorScheme
     val items = listOf(
         "值机柜台" to flight.checkInCounters,
         "登机口" to flight.boardingGate,
@@ -706,25 +700,24 @@ private fun InfoGrid(flight: Flight) {
                     val value = rawValue?.takeIf { it.isNotBlank() }
                     Surface(
                         modifier = Modifier.weight(1f),
-                        shape = RoundedCornerShape(12.dp),
-                        color = FD.Surface,
-                        border = BorderStroke(1.dp, FD.Line),
+                        shape = RoundedCornerShape(18.dp),
+                        color = FlightTheme.cardContainer,
                     ) {
                         Column(
-                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
+                            modifier = Modifier.padding(horizontal = 14.dp, vertical = 12.dp),
                             verticalArrangement = Arrangement.spacedBy(4.dp),
                         ) {
                             Text(
                                 text = label,
-                                color = FD.TextTertiary,
-                                fontSize = 11.sp,
+                                color = scheme.onSurfaceVariant,
+                                style = MaterialTheme.typography.labelSmall,
                             )
                             Text(
                                 text = value ?: "待公布",
-                                color = if (value != null) FD.TextPrimary else FD.TextTertiary,
-                                fontSize = 14.sp,
-                                fontWeight = if (value != null) FontWeight.SemiBold else FontWeight.Normal,
-                                style = TnumStyle,
+                                color = if (value != null) scheme.onSurface else scheme.outline,
+                                style = MaterialTheme.typography.titleSmall.merge(TnumStyle).copy(
+                                    fontWeight = if (value != null) FontWeight.SemiBold else FontWeight.Normal,
+                                ),
                                 maxLines = 2,
                                 overflow = TextOverflow.Ellipsis,
                             )
@@ -741,27 +734,26 @@ private fun InfoGrid(flight: Flight) {
 
 @Composable
 private fun PreviousFlightCard(prev: PreviousFlight?) {
+    val scheme = MaterialTheme.colorScheme
     Surface(
         modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(16.dp),
-        color = FD.Surface,
-        border = BorderStroke(1.dp, FD.Line),
+        shape = RoundedCornerShape(24.dp),
+        color = FlightTheme.cardContainer,
     ) {
         Column(
-            modifier = Modifier.padding(14.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp),
+            modifier = Modifier.padding(18.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
             Text(
                 text = "前序航班",
-                color = FD.TextSecondary,
-                fontSize = 13.sp,
-                fontWeight = FontWeight.SemiBold,
+                color = scheme.onSurfaceVariant,
+                style = MaterialTheme.typography.labelLarge,
             )
             if (prev == null) {
                 Text(
                     text = "暂无前序航班信息",
-                    color = FD.TextTertiary,
-                    fontSize = 13.sp,
+                    color = scheme.outline,
+                    style = MaterialTheme.typography.bodyMedium,
                 )
             } else {
                 Row(
@@ -775,16 +767,13 @@ private fun PreviousFlightCard(prev: PreviousFlight?) {
                     ) {
                         Text(
                             text = prev.flightNo,
-                            color = FD.TextPrimary,
-                            fontSize = 15.sp,
-                            fontWeight = FontWeight.Bold,
-                            style = TnumStyle,
+                            color = scheme.onSurface,
+                            style = MaterialTheme.typography.titleMedium.merge(TnumStyle).copy(fontWeight = FontWeight.Bold),
                         )
                         Text(
                             text = "${prev.origin.code} → ${prev.destination.code}",
-                            color = FD.TextSecondary,
-                            fontSize = 13.sp,
-                            style = TnumStyle,
+                            color = scheme.onSurfaceVariant,
+                            style = MaterialTheme.typography.bodyMedium.merge(TnumStyle),
                         )
                     }
                     PhaseBadge(prev.phase)
@@ -801,9 +790,8 @@ private fun PreviousFlightCard(prev: PreviousFlight?) {
                 }
                 Text(
                     text = arrivalLabel,
-                    color = FD.TextSecondary,
-                    fontSize = 13.sp,
-                    style = TnumStyle,
+                    color = scheme.onSurfaceVariant,
+                    style = MaterialTheme.typography.bodySmall.merge(TnumStyle),
                 )
             }
         }
@@ -822,31 +810,29 @@ private fun AirportWeatherCard(
     label: String,
     state: WeatherState,
 ) {
+    val scheme = MaterialTheme.colorScheme
     Surface(
         modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(16.dp),
-        color = FD.Surface,
-        border = BorderStroke(1.dp, FD.Line),
+        shape = RoundedCornerShape(24.dp),
+        color = FlightTheme.cardContainer,
     ) {
         Column(
-            modifier = Modifier.padding(14.dp),
-            verticalArrangement = Arrangement.spacedBy(10.dp),
+            modifier = Modifier.padding(18.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             Row(
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
                 Text(
                     text = label,
-                    color = FD.TextSecondary,
-                    fontSize = 12.sp,
-                    fontWeight = FontWeight.Medium,
+                    color = scheme.onSurfaceVariant,
+                    style = MaterialTheme.typography.labelLarge,
                 )
                 Text(
                     text = "${airport.code} · ${airport.displayName}",
-                    color = FD.TextPrimary,
-                    fontSize = 13.sp,
-                    fontWeight = FontWeight.SemiBold,
+                    color = scheme.onSurface,
+                    style = MaterialTheme.typography.titleSmall,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                 )
@@ -861,12 +847,11 @@ private fun AirportWeatherCard(
                         CircularProgressIndicator(
                             modifier = Modifier.size(16.dp),
                             strokeWidth = 2.dp,
-                            color = FD.Accent,
                         )
                         Text(
                             text = "加载天气中…",
-                            color = FD.TextTertiary,
-                            fontSize = 12.sp,
+                            color = scheme.onSurfaceVariant,
+                            style = MaterialTheme.typography.bodySmall,
                         )
                     }
                 }
@@ -874,8 +859,8 @@ private fun AirportWeatherCard(
                 is WeatherState.Error -> {
                     Text(
                         text = state.message,
-                        color = FD.TextTertiary,
-                        fontSize = 12.sp,
+                        color = scheme.onSurfaceVariant,
+                        style = MaterialTheme.typography.bodySmall,
                     )
                 }
 
@@ -883,36 +868,33 @@ private fun AirportWeatherCard(
                     if (state.days.isEmpty()) {
                         Text(
                             text = "暂无天气数据",
-                            color = FD.TextTertiary,
-                            fontSize = 12.sp,
+                            color = scheme.onSurfaceVariant,
+                            style = MaterialTheme.typography.bodySmall,
                         )
                     } else {
                         LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             items(state.days) { day ->
                                 Surface(
-                                    shape = RoundedCornerShape(10.dp),
-                                    color = FD.SurfaceHigh,
-                                    border = BorderStroke(1.dp, FD.Line),
+                                    shape = RoundedCornerShape(16.dp),
+                                    color = FlightTheme.innerContainer,
                                 ) {
                                     Column(
                                         modifier = Modifier
-                                            .width(104.dp)
-                                            .padding(horizontal = 10.dp, vertical = 8.dp),
+                                            .width(108.dp)
+                                            .padding(horizontal = 12.dp, vertical = 10.dp),
                                         verticalArrangement = Arrangement.spacedBy(4.dp),
                                     ) {
                                         Text(
                                             text = day.date,
-                                            color = FD.TextSecondary,
-                                            fontSize = 11.sp,
-                                            style = TnumStyle,
+                                            color = scheme.onSurfaceVariant,
+                                            style = MaterialTheme.typography.labelSmall.merge(TnumStyle),
                                             maxLines = 1,
                                             overflow = TextOverflow.Ellipsis,
                                         )
                                         Text(
                                             text = day.summary,
-                                            color = FD.TextPrimary,
-                                            fontSize = 13.sp,
-                                            fontWeight = FontWeight.Medium,
+                                            color = scheme.onSurface,
+                                            style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Medium),
                                             maxLines = 1,
                                             overflow = TextOverflow.Ellipsis,
                                         )
@@ -922,10 +904,10 @@ private fun AirportWeatherCard(
                                         ).joinToString(" ~ ").ifEmpty { "--" }
                                         Text(
                                             text = tempText,
-                                            color = FD.Blue,
-                                            fontSize = 12.sp,
-                                            fontWeight = FontWeight.SemiBold,
-                                            style = TnumStyle,
+                                            color = scheme.primary,
+                                            style = MaterialTheme.typography.labelMedium.merge(TnumStyle).copy(
+                                                fontWeight = FontWeight.SemiBold,
+                                            ),
                                             maxLines = 1,
                                         )
                                     }
@@ -939,11 +921,10 @@ private fun AirportWeatherCard(
     }
 }
 
-
-// ───────── 更多信息 ─────────
-
 @Composable
 private fun ExtraSection(flight: Flight, e: app.flightdesk.data.FlightExtra) {
+    val scheme = MaterialTheme.colorScheme
+    val semantic = FlightTheme.semantic
     val dz = flight.origin.zone
     val az = flight.destination.zone
     fun t(iso: String?, zone: java.time.ZoneId): String? =
@@ -986,11 +967,16 @@ private fun ExtraSection(flight: Flight, e: app.flightdesk.data.FlightExtra) {
 
     Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
         e.delayReason?.takeIf { it.isNotBlank() }?.let { reason ->
-            Surface(shape = RoundedCornerShape(12.dp), color = FD.Orange.copy(alpha = 0.14f), modifier = Modifier.fillMaxWidth()) {
+            Surface(
+                shape = RoundedCornerShape(18.dp),
+                color = semantic.warning.container,
+                contentColor = semantic.warning.content,
+                modifier = Modifier.fillMaxWidth(),
+            ) {
                 Text(
                     "延误原因：$reason",
-                    color = FD.Orange, fontSize = 14.sp, fontWeight = FontWeight.SemiBold,
-                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
+                    style = MaterialTheme.typography.titleSmall,
+                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp),
                 )
             }
         }
@@ -998,7 +984,12 @@ private fun ExtraSection(flight: Flight, e: app.flightdesk.data.FlightExtra) {
             val shown = items.filter { !it.second.isNullOrBlank() }
             if (shown.isNotEmpty()) {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text(title, color = FD.TextSecondary, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+                    Text(
+                        text = title,
+                        color = scheme.onSurfaceVariant,
+                        style = MaterialTheme.typography.labelLarge,
+                        modifier = Modifier.padding(horizontal = 4.dp),
+                    )
                     shown.chunked(2).forEach { pair ->
                         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             pair.forEach { (label, value) -> ExtraCell(label, value!!, Modifier.weight(1f)) }
@@ -1010,15 +1001,33 @@ private fun ExtraSection(flight: Flight, e: app.flightdesk.data.FlightExtra) {
         }
         if (phones.isNotEmpty()) {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text("电话（点一下拨号）", color = FD.TextSecondary, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+                Text(
+                    text = "电话（点一下拨号）",
+                    color = scheme.onSurfaceVariant,
+                    style = MaterialTheme.typography.labelLarge,
+                    modifier = Modifier.padding(horizontal = 4.dp),
+                )
                 phones.chunked(2).forEach { pair ->
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         pair.forEach { (label, number) ->
-                            ExtraCell(label, number!!, Modifier.weight(1f).clickable {
-                                runCatching {
-                                    context.startActivity(android.content.Intent(android.content.Intent.ACTION_DIAL, android.net.Uri.parse("tel:$number")))
-                                }
-                            }, valueColor = FD.Accent)
+                            ExtraCell(
+                                label = label,
+                                value = number!!,
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .clip(RoundedCornerShape(18.dp))
+                                    .clickable {
+                                        runCatching {
+                                            context.startActivity(
+                                                android.content.Intent(
+                                                    android.content.Intent.ACTION_DIAL,
+                                                    android.net.Uri.parse("tel:$number"),
+                                                ),
+                                            )
+                                        }
+                                    },
+                                valueColor = scheme.primary,
+                            )
                         }
                         if (pair.size == 1) Spacer(Modifier.weight(1f))
                     }
@@ -1029,11 +1038,33 @@ private fun ExtraSection(flight: Flight, e: app.flightdesk.data.FlightExtra) {
 }
 
 @Composable
-private fun ExtraCell(label: String, value: String, modifier: Modifier, valueColor: androidx.compose.ui.graphics.Color = FD.TextPrimary) {
-    Surface(modifier = modifier, shape = RoundedCornerShape(12.dp), color = FD.Surface, border = BorderStroke(1.dp, FD.Line)) {
-        Column(Modifier.padding(horizontal = 12.dp, vertical = 10.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            Text(label, color = FD.TextTertiary, fontSize = 11.sp)
-            Text(value, color = valueColor, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, style = TnumStyle, maxLines = 2, overflow = TextOverflow.Ellipsis)
+private fun ExtraCell(
+    label: String,
+    value: String,
+    modifier: Modifier,
+    valueColor: Color = MaterialTheme.colorScheme.onSurface,
+) {
+    Surface(
+        modifier = modifier,
+        shape = RoundedCornerShape(18.dp),
+        color = FlightTheme.cardContainer,
+    ) {
+        Column(
+            modifier = Modifier.padding(horizontal = 14.dp, vertical = 12.dp),
+            verticalArrangement = Arrangement.spacedBy(4.dp),
+        ) {
+            Text(
+                text = label,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                style = MaterialTheme.typography.labelSmall,
+            )
+            Text(
+                text = value,
+                color = valueColor,
+                style = MaterialTheme.typography.titleSmall.merge(TnumStyle),
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
+            )
         }
     }
 }

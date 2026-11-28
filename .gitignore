@@ -7,6 +7,7 @@ cloud/flightdesk-worker/wrangler.toml
 # 构建产物和依赖
 **/node_modules/
 **/.wrangler/
+.firebase/
 mac/FlightDesk/.build/
 mac/FlightDesk/dist/
 .DS_Store

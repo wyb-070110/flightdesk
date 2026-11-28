@@ -18,15 +18,16 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.AccessTime
-import androidx.compose.material.icons.filled.Cancel
-import androidx.compose.material.icons.filled.Flight
-import androidx.compose.material.icons.filled.FlightLand
-import androidx.compose.material.icons.filled.FlightTakeoff
-import androidx.compose.material.icons.filled.Info
-import androidx.compose.material.icons.filled.Login
-import androidx.compose.material.icons.filled.Schedule
+import androidx.compose.material.icons.automirrored.rounded.Login
+import androidx.compose.material.icons.rounded.AccessTime
+import androidx.compose.material.icons.rounded.Cancel
+import androidx.compose.material.icons.rounded.Flight
+import androidx.compose.material.icons.rounded.FlightLand
+import androidx.compose.material.icons.rounded.FlightTakeoff
+import androidx.compose.material.icons.rounded.Info
+import androidx.compose.material.icons.rounded.Schedule
 import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -55,38 +56,35 @@ internal val TnumStyle = TextStyle(fontFeatureSettings = "tnum")
 
 @Composable
 fun PhaseBadge(phase: Phase, modifier: Modifier = Modifier) {
-    val color = FD.tone(phase.tone)
+    val pair = FlightTheme.semantic.tone(phase.tone)
     val icon: ImageVector = when (phase) {
-        Phase.SCHEDULED -> Icons.Default.Schedule
-        Phase.BOARDING -> Icons.Default.Login
-        Phase.DEPARTED -> Icons.Default.FlightTakeoff
-        Phase.ARRIVED -> Icons.Default.FlightLand
-        Phase.DELAYED -> Icons.Default.AccessTime
-        Phase.CANCELLED -> Icons.Default.Cancel
-        else -> Icons.Default.Info
+        Phase.SCHEDULED -> Icons.Rounded.Schedule
+        Phase.BOARDING -> Icons.AutoMirrored.Rounded.Login
+        Phase.DEPARTED -> Icons.Rounded.FlightTakeoff
+        Phase.ARRIVED -> Icons.Rounded.FlightLand
+        Phase.DELAYED -> Icons.Rounded.AccessTime
+        Phase.CANCELLED -> Icons.Rounded.Cancel
+        else -> Icons.Rounded.Info
     }
     Surface(
         modifier = modifier,
         shape = CircleShape,
-        color = color.copy(alpha = 0.16f),
-        border = BorderStroke(1.dp, color.copy(alpha = 0.35f)),
+        color = pair.container,
+        contentColor = pair.content,
     ) {
         Row(
-            modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp),
+            modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(4.dp),
         ) {
             Icon(
                 imageVector = icon,
                 contentDescription = null,
-                tint = color,
-                modifier = Modifier.size(13.dp),
+                modifier = Modifier.size(14.dp),
             )
             Text(
                 text = phase.label,
-                color = color,
-                fontSize = 11.sp,
-                fontWeight = FontWeight.SemiBold,
+                style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold),
                 maxLines = 1,
             )
         }
@@ -95,19 +93,17 @@ fun PhaseBadge(phase: Phase, modifier: Modifier = Modifier) {
 
 @Composable
 fun RouteBadge(kind: RouteKind) {
-    val color = FD.route(kind)
+    val pair = FlightTheme.semantic.route(kind)
     Surface(
-        shape = RoundedCornerShape(6.dp),
-        color = color.copy(alpha = 0.16f),
-        border = BorderStroke(1.dp, color.copy(alpha = 0.32f)),
+        shape = CircleShape,
+        color = pair.container,
+        contentColor = pair.content,
     ) {
         Text(
             text = kind.label,
-            color = color,
-            fontSize = 11.sp,
-            fontWeight = FontWeight.Medium,
+            style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.SemiBold),
             maxLines = 1,
-            modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp),
+            modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp),
         )
     }
 }
@@ -115,26 +111,30 @@ fun RouteBadge(kind: RouteKind) {
 @Composable
 fun DelayBadge(minutes: Int?) {
     val text = TimeFmt.delayText(minutes) ?: return
+    val warning = FlightTheme.semantic.warning
     Surface(
-        shape = RoundedCornerShape(6.dp),
-        color = FD.Orange.copy(alpha = 0.16f),
-        border = BorderStroke(1.dp, FD.Orange.copy(alpha = 0.38f)),
+        shape = CircleShape,
+        color = warning.container,
+        contentColor = warning.content,
     ) {
         Text(
             text = text,
-            color = FD.Orange,
-            fontSize = 11.sp,
-            fontWeight = FontWeight.SemiBold,
-            style = TnumStyle,
+            style = MaterialTheme.typography.labelSmall.merge(TnumStyle).copy(fontWeight = FontWeight.SemiBold),
             maxLines = 1,
-            modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp),
+            modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp),
         )
     }
 }
 
 @Composable
-fun FlightCard(w: Watched, onClick: () -> Unit) {
+fun FlightCard(
+    w: Watched,
+    onClick: () -> Unit,
+    selected: Boolean = false,
+) {
     val flight = w.flight
+    val scheme = MaterialTheme.colorScheme
+    val semantic = FlightTheme.semantic
     val isCancelled = flight.phase == Phase.CANCELLED
     val depZone = flight.origin.zone
     val arrZone = flight.destination.zone
@@ -157,23 +157,23 @@ fun FlightCard(w: Watched, onClick: () -> Unit) {
     }
 
     val progress = flight.progress().toFloat().coerceIn(0f, 1f)
-    val trackColor = if (isCancelled) FD.TextTertiary else FD.tone(flight.phase.tone)
+    val trackColor = if (isCancelled) scheme.outline else semantic.tone(flight.phase.tone).content
 
     Surface(
         modifier = Modifier
             .fillMaxWidth()
-            .alpha(if (isCancelled) 0.55f else 1f)
-            .clip(RoundedCornerShape(16.dp))
+            .alpha(if (isCancelled) 0.58f else 1f)
+            .clip(RoundedCornerShape(24.dp))
             .clickable(onClick = onClick),
-        shape = RoundedCornerShape(16.dp),
-        color = FD.Surface,
-        border = BorderStroke(1.dp, FD.Line),
+        shape = RoundedCornerShape(24.dp),
+        color = if (selected) scheme.secondaryContainer.copy(alpha = 0.55f) else FlightTheme.cardContainer,
+        border = if (selected) BorderStroke(1.5.dp, scheme.primary) else null,
     ) {
         Column(
-            modifier = Modifier.padding(horizontal = 16.dp, vertical = 14.dp),
-            verticalArrangement = Arrangement.spacedBy(10.dp),
+            modifier = Modifier.padding(18.dp),
+            verticalArrangement = Arrangement.spacedBy(14.dp),
         ) {
-            // 第一行：航班号 + 航司 + RouteBadge + 右侧 PhaseBadge
+            // 第一行：航班号 + 航司 + 航线标签 + 状态胶囊
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 verticalAlignment = Alignment.CenterVertically,
@@ -181,10 +181,9 @@ fun FlightCard(w: Watched, onClick: () -> Unit) {
             ) {
                 Text(
                     text = flight.flightNo,
-                    color = FD.TextPrimary,
-                    fontSize = 16.sp,
-                    fontWeight = FontWeight.Bold,
-                    style = TnumStyle.copy(
+                    color = scheme.onSurface,
+                    style = MaterialTheme.typography.titleMedium.merge(TnumStyle).copy(
+                        fontWeight = FontWeight.Bold,
                         textDecoration = if (isCancelled) TextDecoration.LineThrough else TextDecoration.None,
                     ),
                     maxLines = 1,
@@ -192,8 +191,8 @@ fun FlightCard(w: Watched, onClick: () -> Unit) {
                 if (!flight.airline.isNullOrBlank()) {
                     Text(
                         text = flight.airline,
-                        color = FD.TextSecondary,
-                        fontSize = 13.sp,
+                        color = scheme.onSurfaceVariant,
+                        style = MaterialTheme.typography.bodySmall,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                         modifier = Modifier.weight(1f, fill = false),
@@ -204,19 +203,21 @@ fun FlightCard(w: Watched, onClick: () -> Unit) {
                 PhaseBadge(flight.phase)
             }
 
-            // 第二行：大号 出发三字码 ——✈—— 到达三字码
+            // 第二行：大号三字码 + 航迹进度条
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
             ) {
                 Column(horizontalAlignment = Alignment.Start) {
                     Text(
                         text = flight.origin.code,
-                        color = FD.TextPrimary,
-                        fontSize = 24.sp,
-                        fontWeight = FontWeight.Bold,
-                        style = TnumStyle,
+                        color = scheme.onSurface,
+                        style = MaterialTheme.typography.headlineMedium.merge(TnumStyle).copy(
+                            fontSize = 30.sp,
+                            fontWeight = FontWeight.ExtraBold,
+                            letterSpacing = (-0.5).sp,
+                        ),
                         maxLines = 1,
                     )
                     Text(
@@ -227,8 +228,8 @@ fun FlightCard(w: Watched, onClick: () -> Unit) {
                                 append(flight.origin.terminal)
                             }
                         },
-                        color = FD.TextSecondary,
-                        fontSize = 11.sp,
+                        color = scheme.onSurfaceVariant,
+                        style = MaterialTheme.typography.labelSmall,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                     )
@@ -243,10 +244,12 @@ fun FlightCard(w: Watched, onClick: () -> Unit) {
                 Column(horizontalAlignment = Alignment.End) {
                     Text(
                         text = flight.destination.code,
-                        color = FD.TextPrimary,
-                        fontSize = 24.sp,
-                        fontWeight = FontWeight.Bold,
-                        style = TnumStyle,
+                        color = scheme.onSurface,
+                        style = MaterialTheme.typography.headlineMedium.merge(TnumStyle).copy(
+                            fontSize = 30.sp,
+                            fontWeight = FontWeight.ExtraBold,
+                            letterSpacing = (-0.5).sp,
+                        ),
                         maxLines = 1,
                         textAlign = TextAlign.End,
                     )
@@ -258,8 +261,8 @@ fun FlightCard(w: Watched, onClick: () -> Unit) {
                                 append(flight.destination.terminal)
                             }
                         },
-                        color = FD.TextSecondary,
-                        fontSize = 11.sp,
+                        color = scheme.onSurfaceVariant,
+                        style = MaterialTheme.typography.labelSmall,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                         textAlign = TextAlign.End,
@@ -267,7 +270,7 @@ fun FlightCard(w: Watched, onClick: () -> Unit) {
                 }
             }
 
-            // 第三行：出发时间 → 到达时间（延误原计划划线变灰、新时间橙色；跨天 +1）
+            // 第三行：时间区间 + 延误胶囊
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 verticalAlignment = Alignment.CenterVertically,
@@ -276,54 +279,48 @@ fun FlightCard(w: Watched, onClick: () -> Unit) {
                 if (depDelayed) {
                     Text(
                         text = TimeFmt.hm(flight.departure.plannedAt, depZone),
-                        color = FD.TextTertiary,
-                        fontSize = 13.sp,
-                        style = TnumStyle.copy(textDecoration = TextDecoration.LineThrough),
+                        color = scheme.outline,
+                        style = MaterialTheme.typography.bodySmall.merge(TnumStyle).copy(
+                            textDecoration = TextDecoration.LineThrough,
+                        ),
                     )
                     Text(
                         text = TimeFmt.hm(flight.departure.best, depZone),
-                        color = FD.Orange,
-                        fontSize = 16.sp,
-                        fontWeight = FontWeight.Bold,
-                        style = TnumStyle,
+                        color = semantic.warning.content,
+                        style = MaterialTheme.typography.titleMedium.merge(TnumStyle).copy(fontWeight = FontWeight.Bold),
                     )
                 } else {
                     Text(
                         text = TimeFmt.hm(flight.departure.best, depZone),
-                        color = FD.TextPrimary,
-                        fontSize = 16.sp,
-                        fontWeight = FontWeight.Bold,
-                        style = TnumStyle,
+                        color = scheme.onSurface,
+                        style = MaterialTheme.typography.titleMedium.merge(TnumStyle).copy(fontWeight = FontWeight.Bold),
                     )
                 }
 
                 Text(
                     text = "→",
-                    color = FD.TextTertiary,
-                    fontSize = 14.sp,
+                    color = scheme.outline,
+                    style = MaterialTheme.typography.bodyMedium,
                 )
 
                 if (arrDelayed) {
                     Text(
                         text = TimeFmt.hm(flight.arrival.plannedAt, arrZone, baseInstant, depZone),
-                        color = FD.TextTertiary,
-                        fontSize = 13.sp,
-                        style = TnumStyle.copy(textDecoration = TextDecoration.LineThrough),
+                        color = scheme.outline,
+                        style = MaterialTheme.typography.bodySmall.merge(TnumStyle).copy(
+                            textDecoration = TextDecoration.LineThrough,
+                        ),
                     )
                     Text(
                         text = TimeFmt.hm(flight.arrival.best, arrZone, baseInstant, depZone),
-                        color = FD.Orange,
-                        fontSize = 16.sp,
-                        fontWeight = FontWeight.Bold,
-                        style = TnumStyle,
+                        color = semantic.warning.content,
+                        style = MaterialTheme.typography.titleMedium.merge(TnumStyle).copy(fontWeight = FontWeight.Bold),
                     )
                 } else {
                     Text(
                         text = TimeFmt.hm(flight.arrival.best, arrZone, baseInstant, depZone),
-                        color = FD.TextPrimary,
-                        fontSize = 16.sp,
-                        fontWeight = FontWeight.Bold,
-                        style = TnumStyle,
+                        color = scheme.onSurface,
+                        style = MaterialTheme.typography.titleMedium.merge(TnumStyle).copy(fontWeight = FontWeight.Bold),
                     )
                 }
 
@@ -331,29 +328,41 @@ fun FlightCard(w: Watched, onClick: () -> Unit) {
                 DelayBadge(flight.departure.delayMinutes)
             }
 
-            // 第四行：小字 situation() 和日期
-            Row(
+            // 第四行：M3 Expressive 内嵌色阶状态条（现状 + 登机口速览 + 日期）
+            Surface(
                 modifier = Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.SpaceBetween,
+                shape = RoundedCornerShape(14.dp),
+                color = FlightTheme.innerContainer,
             ) {
-                Text(
-                    text = flight.situation(),
-                    color = FD.TextSecondary,
-                    fontSize = 12.sp,
-                    style = TnumStyle,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.weight(1f),
-                )
-                Spacer(Modifier.width(8.dp))
-                Text(
-                    text = dateStr,
-                    color = FD.TextTertiary,
-                    fontSize = 12.sp,
-                    style = TnumStyle,
-                    maxLines = 1,
-                )
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 12.dp, vertical = 8.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                ) {
+                    Text(
+                        text = buildString {
+                            append(flight.situation())
+                            if (!flight.boardingGate.isNullOrBlank()) {
+                                append(" · 登机口 ")
+                                append(flight.boardingGate)
+                            }
+                        },
+                        color = scheme.onSurfaceVariant,
+                        style = MaterialTheme.typography.labelMedium.merge(TnumStyle),
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.weight(1f),
+                    )
+                    Spacer(Modifier.width(8.dp))
+                    Text(
+                        text = dateStr,
+                        color = scheme.onSurfaceVariant,
+                        style = MaterialTheme.typography.labelMedium.merge(TnumStyle).copy(fontWeight = FontWeight.SemiBold),
+                        maxLines = 1,
+                    )
+                }
             }
         }
     }
@@ -366,33 +375,34 @@ internal fun FlightProgressTrack(
     modifier: Modifier = Modifier,
 ) {
     val clamped = progress.coerceIn(0f, 1f)
-    val iconSize = 18.dp
+    val iconSize = 20.dp
+    val trackBg = MaterialTheme.colorScheme.surfaceContainerHighest
     BoxWithConstraints(
-        modifier = modifier.height(22.dp),
+        modifier = modifier.height(24.dp),
         contentAlignment = Alignment.CenterStart,
     ) {
         val travelWidth = (maxWidth - iconSize).coerceAtLeast(0.dp)
-        // 背景细线
+        // 背景轨道
         Box(
             modifier = Modifier
                 .fillMaxWidth()
-                .height(2.dp)
+                .height(4.dp)
                 .clip(CircleShape)
-                .background(FD.Line),
+                .background(trackBg),
         )
-        // 已飞进度线
+        // 已飞进度轨道
         if (clamped > 0f) {
             Box(
                 modifier = Modifier
                     .width(travelWidth * clamped + iconSize / 2)
-                    .height(2.dp)
+                    .height(4.dp)
                     .clip(CircleShape)
                     .background(activeColor),
             )
         }
         // 飞机图标
         Icon(
-            imageVector = Icons.Default.Flight,
+            imageVector = Icons.Rounded.Flight,
             contentDescription = null,
             tint = activeColor,
             modifier = Modifier

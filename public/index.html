@@ -1,0 +1,92 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>FlightDesk</title>
+  <style>
+    :root {
+      color-scheme: light dark;
+      --bg: #f6f8fc;
+      --card: #ffffff;
+      --text: #181b21;
+      --muted: #5a6070;
+      --accent: #1b5ac6;
+      --accent-bg: #d8e4ff;
+    }
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --bg: #111318;
+        --card: #1d2027;
+        --text: #e3e5ec;
+        --muted: #9aa3b5;
+        --accent: #adc6ff;
+        --accent-bg: #00439a;
+      }
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      min-height: 100vh;
+      display: grid;
+      place-items: center;
+      padding: 24px;
+    }
+    main {
+      width: 100%;
+      max-width: 520px;
+      background: var(--card);
+      border-radius: 28px;
+      padding: 36px 32px;
+      box-shadow: 0 8px 30px rgba(0, 0, 0, 0.06);
+    }
+    .badge {
+      display: inline-block;
+      background: var(--accent-bg);
+      color: var(--accent);
+      font-size: 13px;
+      font-weight: 600;
+      padding: 5px 12px;
+      border-radius: 999px;
+      margin-bottom: 16px;
+    }
+    h1 {
+      font-size: 28px;
+      line-height: 1.25;
+      margin-bottom: 10px;
+    }
+    p {
+      font-size: 15px;
+      line-height: 1.65;
+      color: var(--muted);
+      margin-bottom: 20px;
+    }
+    ul {
+      list-style: none;
+      display: grid;
+      gap: 10px;
+      font-size: 14px;
+      color: var(--text);
+    }
+    li {
+      background: var(--bg);
+      padding: 12px 14px;
+      border-radius: 14px;
+    }
+  </style>
+</head>
+<body>
+  <main>
+    <span class="badge">FlightDesk · Firebase Hosting</span>
+    <h1>个人跨端航班出行助手</h1>
+    <p>接入飞常准实时动态，支持 macOS、Android（含折叠屏主副屏适配）与 Firebase Cloud Messaging 谷歌推送。</p>
+    <ul>
+      <li>Android 包名：<code>app.flightdesk</code></li>
+      <li>Firebase 项目：<code>flightdesk-e7c73</code></li>
+      <li>实时动态：起降、延误、登机口与行李转盘变更直推</li>
+    </ul>
+  </main>
+</body>
+</html>

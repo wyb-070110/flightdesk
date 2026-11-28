@@ -1,44 +1,45 @@
 package app.flightdesk.ui
 
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Close
-import androidx.compose.material.icons.filled.CloudOff
-import androidx.compose.material.icons.filled.Email
-import androidx.compose.material.icons.filled.FlightTakeoff
-import androidx.compose.material.icons.filled.Search
-import androidx.compose.material.icons.filled.Settings
-import androidx.compose.material.icons.filled.Warning
+import androidx.compose.material.icons.rounded.Close
+import androidx.compose.material.icons.rounded.CloudOff
+import androidx.compose.material.icons.rounded.Email
+import androidx.compose.material.icons.rounded.FlightTakeoff
+import androidx.compose.material.icons.rounded.Search
+import androidx.compose.material.icons.rounded.Settings
+import androidx.compose.material.icons.rounded.Warning
 import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExtendedFloatingActionButton
+import androidx.compose.material3.FilledTonalButton
+import androidx.compose.material3.FilledTonalIconButton
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.IconButtonDefaults
+import androidx.compose.material3.LargeTopAppBar
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
+import androidx.compose.material3.rememberTopAppBarState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -47,12 +48,11 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.flightdesk.data.FlightRepo
 import app.flightdesk.data.MailFlight
@@ -66,6 +66,9 @@ fun HomeScreen(
     onOpenFlight: (String) -> Unit,
     onSearch: () -> Unit,
     onSettings: () -> Unit,
+    selectedFlightId: String? = null,
+    showTopSettings: Boolean = true,
+    showFab: Boolean = true,
 ) {
     val config by FlightRepo.config.collectAsStateWithLifecycle()
     val watched by FlightRepo.watched.collectAsStateWithLifecycle()
@@ -75,54 +78,71 @@ fun HomeScreen(
     val syncing by FlightRepo.syncing.collectAsStateWithLifecycle()
     val lastSync by FlightRepo.lastSync.collectAsStateWithLifecycle()
 
+    val scheme = MaterialTheme.colorScheme
+    val semantic = FlightTheme.semantic
     val scope = rememberCoroutineScope()
     var resolvingIds by remember { mutableStateOf(setOf<String>()) }
     var localError by remember { mutableStateOf<String?>(null) }
 
+    val scrollBehavior = TopAppBarDefaults.exitUntilCollapsedScrollBehavior(rememberTopAppBarState())
+
     Scaffold(
-        containerColor = FD.Background,
+        modifier = Modifier.nestedScroll(scrollBehavior.nestedScrollConnection),
+        containerColor = androidx.compose.ui.graphics.Color.Transparent,
         topBar = {
-            TopAppBar(
+            LargeTopAppBar(
                 title = {
                     Text(
                         text = "FlightDesk",
                         fontWeight = FontWeight.Bold,
-                        fontSize = 20.sp,
                     )
                 },
                 actions = {
-                    IconButton(onClick = onSettings) {
-                        Icon(
-                            imageVector = Icons.Default.Settings,
-                            contentDescription = "设置",
-                        )
+                    if (showTopSettings) {
+                        FilledTonalIconButton(
+                            onClick = onSettings,
+                            modifier = Modifier.padding(end = 8.dp),
+                            colors = IconButtonDefaults.filledTonalIconButtonColors(
+                                containerColor = scheme.surfaceContainerHighest.copy(alpha = 0.85f),
+                                contentColor = scheme.onSurfaceVariant,
+                            ),
+                        ) {
+                            Icon(
+                                imageVector = Icons.Rounded.Settings,
+                                contentDescription = "设置",
+                            )
+                        }
                     }
                 },
-                colors = TopAppBarDefaults.topAppBarColors(
-                    containerColor = FD.Background,
-                    titleContentColor = FD.TextPrimary,
-                    actionIconContentColor = FD.TextSecondary,
+                colors = TopAppBarDefaults.largeTopAppBarColors(
+                    containerColor = androidx.compose.ui.graphics.Color.Transparent,
+                    scrolledContainerColor = scheme.surfaceContainer.copy(alpha = 0.92f),
+                    titleContentColor = scheme.onSurface,
                 ),
+                scrollBehavior = scrollBehavior,
             )
         },
         floatingActionButton = {
-            ExtendedFloatingActionButton(
-                onClick = onSearch,
-                containerColor = FD.Accent,
-                contentColor = Color.White,
-                icon = {
-                    Icon(
-                        imageVector = Icons.Default.Search,
-                        contentDescription = "查航班",
-                    )
-                },
-                text = {
-                    Text(
-                        text = "查航班",
-                        fontWeight = FontWeight.SemiBold,
-                    )
-                },
-            )
+            if (showFab) {
+                ExtendedFloatingActionButton(
+                    onClick = onSearch,
+                    shape = CircleShape,
+                    containerColor = scheme.primaryContainer,
+                    contentColor = scheme.onPrimaryContainer,
+                    icon = {
+                        Icon(
+                            imageVector = Icons.Rounded.Search,
+                            contentDescription = "查航班",
+                        )
+                    },
+                    text = {
+                        Text(
+                            text = "查航班",
+                            style = MaterialTheme.typography.labelLarge,
+                        )
+                    },
+                )
+            }
         },
     ) { padding ->
         PullToRefreshBox(
@@ -143,7 +163,7 @@ fun HomeScreen(
         ) {
             LazyColumn(
                 modifier = Modifier.fillMaxSize(),
-                contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 92.dp),
+                contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 96.dp),
                 verticalArrangement = Arrangement.spacedBy(12.dp),
             ) {
                 // 云端错误提示条
@@ -165,43 +185,45 @@ fun HomeScreen(
                     item(key = "cloud_setup_card") {
                         Surface(
                             modifier = Modifier.fillMaxWidth(),
-                            shape = RoundedCornerShape(16.dp),
-                            color = FD.Surface,
-                            border = BorderStroke(1.dp, FD.Accent.copy(alpha = 0.4f)),
+                            shape = RoundedCornerShape(24.dp),
+                            color = scheme.primaryContainer,
+                            contentColor = scheme.onPrimaryContainer,
                         ) {
                             Column(
-                                modifier = Modifier.padding(16.dp),
-                                verticalArrangement = Arrangement.spacedBy(10.dp),
+                                modifier = Modifier.padding(20.dp),
+                                verticalArrangement = Arrangement.spacedBy(12.dp),
                             ) {
                                 Row(
                                     verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                    horizontalArrangement = Arrangement.spacedBy(10.dp),
                                 ) {
-                                    Icon(
-                                        imageVector = Icons.Default.CloudOff,
-                                        contentDescription = null,
-                                        tint = FD.Accent,
-                                        modifier = Modifier.size(20.dp),
-                                    )
+                                    Surface(
+                                        shape = CircleShape,
+                                        color = scheme.primary.copy(alpha = 0.14f),
+                                        modifier = Modifier.size(36.dp),
+                                    ) {
+                                        Box(contentAlignment = Alignment.Center) {
+                                            Icon(
+                                                imageVector = Icons.Rounded.CloudOff,
+                                                contentDescription = null,
+                                                tint = scheme.primary,
+                                                modifier = Modifier.size(20.dp),
+                                            )
+                                        }
+                                    }
                                     Text(
                                         text = "先在设置里连接云端",
-                                        color = FD.TextPrimary,
-                                        fontSize = 15.sp,
-                                        fontWeight = FontWeight.SemiBold,
+                                        style = MaterialTheme.typography.titleMedium,
                                     )
                                 }
                                 Text(
                                     text = "配置云端地址和访问口令后，即可查询并同步你的航班。",
-                                    color = FD.TextSecondary,
-                                    fontSize = 13.sp,
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    color = scheme.onPrimaryContainer.copy(alpha = 0.82f),
                                 )
                                 Button(
                                     onClick = onSettings,
-                                    colors = ButtonDefaults.buttonColors(
-                                        containerColor = FD.Accent,
-                                        contentColor = Color.White,
-                                    ),
-                                    shape = RoundedCornerShape(10.dp),
+                                    shape = CircleShape,
                                 ) {
                                     Text("去设置")
                                 }
@@ -215,41 +237,44 @@ fun HomeScreen(
                     item(key = "mail_section") {
                         Surface(
                             modifier = Modifier.fillMaxWidth(),
-                            shape = RoundedCornerShape(16.dp),
-                            color = FD.Surface,
-                            border = BorderStroke(1.dp, FD.Line),
+                            shape = RoundedCornerShape(24.dp),
+                            color = FlightTheme.cardContainer,
                         ) {
                             Column(
-                                modifier = Modifier.padding(14.dp),
-                                verticalArrangement = Arrangement.spacedBy(10.dp),
+                                modifier = Modifier.padding(18.dp),
+                                verticalArrangement = Arrangement.spacedBy(12.dp),
                             ) {
                                 Row(
                                     verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp),
                                 ) {
                                     Icon(
-                                        imageVector = Icons.Default.Email,
+                                        imageVector = Icons.Rounded.Email,
                                         contentDescription = null,
-                                        tint = FD.Accent,
-                                        modifier = Modifier.size(16.dp),
+                                        tint = scheme.primary,
+                                        modifier = Modifier.size(18.dp),
                                     )
                                     Text(
                                         text = "邮件里发现的航班",
-                                        color = FD.TextPrimary,
-                                        fontSize = 14.sp,
-                                        fontWeight = FontWeight.SemiBold,
+                                        color = scheme.onSurface,
+                                        style = MaterialTheme.typography.titleSmall,
                                     )
-                                    Text(
-                                        text = "${mail.size}",
-                                        color = FD.TextSecondary,
-                                        fontSize = 12.sp,
-                                        style = TnumStyle,
-                                    )
+                                    Surface(
+                                        shape = CircleShape,
+                                        color = scheme.secondaryContainer,
+                                        contentColor = scheme.onSecondaryContainer,
+                                    ) {
+                                        Text(
+                                            text = "${mail.size}",
+                                            style = MaterialTheme.typography.labelSmall.merge(TnumStyle),
+                                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp),
+                                        )
+                                    }
                                 }
 
                                 mail.forEachIndexed { idx, m ->
                                     if (idx > 0) {
-                                        HorizontalDivider(color = FD.Line)
+                                        HorizontalDivider(color = scheme.outlineVariant.copy(alpha = 0.5f))
                                     }
                                     MailFlightRow(
                                         item = m,
@@ -279,27 +304,44 @@ fun HomeScreen(
                     item(key = "empty_watched") {
                         Surface(
                             modifier = Modifier.fillMaxWidth(),
-                            shape = RoundedCornerShape(16.dp),
-                            color = FD.Surface,
-                            border = BorderStroke(1.dp, FD.Line),
+                            shape = RoundedCornerShape(24.dp),
+                            color = FlightTheme.cardContainer,
                         ) {
                             Column(
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .padding(horizontal = 24.dp, vertical = 40.dp),
+                                    .padding(horizontal = 24.dp, vertical = 48.dp),
                                 horizontalAlignment = Alignment.CenterHorizontally,
-                                verticalArrangement = Arrangement.spacedBy(10.dp),
+                                verticalArrangement = Arrangement.spacedBy(14.dp),
                             ) {
-                                Icon(
-                                    imageVector = Icons.Default.FlightTakeoff,
-                                    contentDescription = null,
-                                    tint = FD.TextTertiary,
-                                    modifier = Modifier.size(36.dp),
+                                Surface(
+                                    shape = CircleShape,
+                                    color = scheme.secondaryContainer,
+                                    modifier = Modifier.size(64.dp),
+                                ) {
+                                    Box(contentAlignment = Alignment.Center) {
+                                        Icon(
+                                            imageVector = Icons.Rounded.FlightTakeoff,
+                                            contentDescription = null,
+                                            tint = scheme.onSecondaryContainer,
+                                            modifier = Modifier.size(30.dp),
+                                        )
+                                    }
+                                }
+                                Text(
+                                    text = "还没有关注的航班",
+                                    color = scheme.onSurface,
+                                    style = MaterialTheme.typography.titleMedium,
+                                    textAlign = TextAlign.Center,
                                 )
                                 Text(
-                                    text = "还没有关注的航班，点右下角查航班",
-                                    color = FD.TextSecondary,
-                                    fontSize = 14.sp,
+                                    text = if (showFab) {
+                                        "点击右下角「查航班」，按航班号或航线添加行程"
+                                    } else {
+                                        "点击左侧「查航班」，按航班号或航线添加行程"
+                                    },
+                                    color = scheme.onSurfaceVariant,
+                                    style = MaterialTheme.typography.bodyMedium,
                                     textAlign = TextAlign.Center,
                                 )
                             }
@@ -310,6 +352,7 @@ fun HomeScreen(
                         FlightCard(
                             w = w,
                             onClick = { onOpenFlight(w.id) },
+                            selected = selectedFlightId == w.id,
                         )
                     }
                 }
@@ -319,25 +362,23 @@ fun HomeScreen(
                     item(key = "no_variflight_key") {
                         Surface(
                             modifier = Modifier.fillMaxWidth(),
-                            shape = RoundedCornerShape(12.dp),
-                            color = FD.Orange.copy(alpha = 0.14f),
-                            border = BorderStroke(1.dp, FD.Orange.copy(alpha = 0.4f)),
+                            shape = RoundedCornerShape(18.dp),
+                            color = semantic.warning.container,
+                            contentColor = semantic.warning.content,
                         ) {
                             Row(
-                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
+                                modifier = Modifier.padding(horizontal = 14.dp, vertical = 12.dp),
                                 verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                horizontalArrangement = Arrangement.spacedBy(10.dp),
                             ) {
                                 Icon(
-                                    imageVector = Icons.Default.Warning,
+                                    imageVector = Icons.Rounded.Warning,
                                     contentDescription = null,
-                                    tint = FD.Orange,
                                     modifier = Modifier.size(18.dp),
                                 )
                                 Text(
                                     text = "云端还没有配置飞常准 key，暂时查不了新航班",
-                                    color = FD.Orange,
-                                    fontSize = 12.sp,
+                                    style = MaterialTheme.typography.bodySmall.copy(fontWeight = FontWeight.Medium),
                                 )
                             }
                         }
@@ -359,15 +400,20 @@ fun HomeScreen(
                     Box(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .padding(top = 4.dp),
+                            .padding(top = 6.dp),
                         contentAlignment = Alignment.Center,
                     ) {
-                        Text(
-                            text = footerText,
-                            color = FD.TextTertiary,
-                            fontSize = 12.sp,
-                            style = TnumStyle,
-                        )
+                        Surface(
+                            shape = CircleShape,
+                            color = scheme.surfaceContainerHigh,
+                        ) {
+                            Text(
+                                text = footerText,
+                                color = scheme.onSurfaceVariant,
+                                style = MaterialTheme.typography.labelSmall.merge(TnumStyle),
+                                modifier = Modifier.padding(horizontal = 14.dp, vertical = 6.dp),
+                            )
+                        }
                     }
                 }
             }
@@ -377,31 +423,30 @@ fun HomeScreen(
 
 @Composable
 private fun ErrorBanner(message: String, onDismiss: () -> Unit) {
+    val scheme = MaterialTheme.colorScheme
     Surface(
         modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(12.dp),
-        color = FD.Red.copy(alpha = 0.15f),
-        border = BorderStroke(1.dp, FD.Red.copy(alpha = 0.45f)),
+        shape = RoundedCornerShape(18.dp),
+        color = scheme.errorContainer,
+        contentColor = scheme.onErrorContainer,
     ) {
         Row(
-            modifier = Modifier.padding(start = 12.dp, top = 6.dp, bottom = 6.dp, end = 4.dp),
+            modifier = Modifier.padding(start = 16.dp, top = 8.dp, bottom = 8.dp, end = 6.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Text(
                 text = message,
-                color = FD.Red,
-                fontSize = 13.sp,
+                style = MaterialTheme.typography.bodyMedium,
                 modifier = Modifier.weight(1f),
             )
             IconButton(
                 onClick = onDismiss,
-                modifier = Modifier.size(32.dp),
+                modifier = Modifier.size(36.dp),
             ) {
                 Icon(
-                    imageVector = Icons.Default.Close,
+                    imageVector = Icons.Rounded.Close,
                     contentDescription = "关闭",
-                    tint = FD.Red,
-                    modifier = Modifier.size(16.dp),
+                    modifier = Modifier.size(18.dp),
                 )
             }
         }
@@ -414,6 +459,7 @@ private fun MailFlightRow(
     busy: Boolean,
     onResolve: (Boolean) -> Unit,
 ) {
+    val scheme = MaterialTheme.colorScheme
     val dateLabel = remember(item.date) {
         runCatching { TimeFmt.dateLabel(LocalDate.parse(item.date)) }.getOrDefault(item.date)
     }
@@ -440,32 +486,27 @@ private fun MailFlightRow(
             ) {
                 Text(
                     text = item.flightNo,
-                    color = FD.TextPrimary,
-                    fontSize = 15.sp,
-                    fontWeight = FontWeight.Bold,
-                    style = TnumStyle,
+                    color = scheme.onSurface,
+                    style = MaterialTheme.typography.titleSmall.merge(TnumStyle).copy(fontWeight = FontWeight.Bold),
                 )
                 Text(
                     text = dateLabel,
-                    color = FD.TextSecondary,
-                    fontSize = 12.sp,
-                    style = TnumStyle,
+                    color = scheme.onSurfaceVariant,
+                    style = MaterialTheme.typography.labelSmall.merge(TnumStyle),
                 )
                 if (routeText != null) {
                     Text(
                         text = routeText,
-                        color = FD.Blue,
-                        fontSize = 12.sp,
-                        fontWeight = FontWeight.Medium,
-                        style = TnumStyle,
+                        color = scheme.primary,
+                        style = MaterialTheme.typography.labelSmall.merge(TnumStyle).copy(fontWeight = FontWeight.SemiBold),
                     )
                 }
             }
             if (!item.subject.isNullOrBlank()) {
                 Text(
                     text = item.subject,
-                    color = FD.TextTertiary,
-                    fontSize = 12.sp,
+                    color = scheme.onSurfaceVariant,
+                    style = MaterialTheme.typography.bodySmall,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                 )
@@ -478,37 +519,29 @@ private fun MailFlightRow(
                     .padding(horizontal = 12.dp)
                     .size(20.dp),
                 strokeWidth = 2.dp,
-                color = FD.Accent,
             )
         } else {
             Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                OutlinedButton(
+                FilledTonalButton(
                     onClick = { onResolve(false) },
-                    contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp),
-                    shape = RoundedCornerShape(8.dp),
-                    border = BorderStroke(1.dp, FD.Line),
-                    modifier = Modifier.height(32.dp),
+                    contentPadding = PaddingValues(horizontal = 12.dp, vertical = 4.dp),
+                    shape = CircleShape,
+                    modifier = Modifier.height(34.dp),
                 ) {
                     Text(
                         text = "忽略",
-                        color = FD.TextSecondary,
-                        fontSize = 12.sp,
+                        style = MaterialTheme.typography.labelMedium,
                     )
                 }
                 Button(
                     onClick = { onResolve(true) },
-                    contentPadding = PaddingValues(horizontal = 12.dp, vertical = 4.dp),
-                    shape = RoundedCornerShape(8.dp),
-                    colors = ButtonDefaults.buttonColors(
-                        containerColor = FD.Accent,
-                        contentColor = Color.White,
-                    ),
-                    modifier = Modifier.height(32.dp),
+                    contentPadding = PaddingValues(horizontal = 14.dp, vertical = 4.dp),
+                    shape = CircleShape,
+                    modifier = Modifier.height(34.dp),
                 ) {
                     Text(
                         text = "关注",
-                        fontSize = 12.sp,
-                        fontWeight = FontWeight.SemiBold,
+                        style = MaterialTheme.typography.labelMedium,
                     )
                 }
             }
