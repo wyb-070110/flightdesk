@@ -88,6 +88,23 @@ fun HomeScreen(
 
     val scrollBehavior = TopAppBarDefaults.exitUntilCollapsedScrollBehavior(rememberTopAppBarState())
 
+    val watchedGroups = remember(watched) {
+        val out = mutableListOf<MutableList<Pair<app.flightdesk.data.Watched, app.flightdesk.data.TransferInfo?>>>()
+        watched.forEachIndexed { idx, w ->
+            val transfer = if (idx > 0) {
+                TransferDetector.between(watched[idx - 1].flight, w.flight)
+            } else {
+                null
+            }
+            if (transfer != null && out.isNotEmpty()) {
+                out.last().add(w to transfer)
+            } else {
+                out.add(mutableListOf(w to null))
+            }
+        }
+        out
+    }
+
     Scaffold(
         modifier = Modifier.nestedScroll(scrollBehavior.nestedScrollConnection),
         containerColor = androidx.compose.ui.graphics.Color.Transparent,
@@ -350,24 +367,19 @@ fun HomeScreen(
                         }
                     }
                 } else {
-                    itemsIndexed(watched, key = { _, it -> it.id }) { index, w ->
-                        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                            if (index > 0) {
-                                val transfer = remember(watched[index - 1].flight, w.flight) {
-                                    TransferDetector.between(watched[index - 1].flight, w.flight)
-                                }
+                    items(watchedGroups, key = { it.first().first.id }) { group ->
+                        // 同一中转行程组内 spacing = 0，使中转小条紧贴上下两张行程卡且固定比例不变
+                        Column(verticalArrangement = Arrangement.spacedBy(0.dp)) {
+                            group.forEach { (w, transfer) ->
                                 if (transfer != null) {
-                                    TransferConnector(
-                                        info = transfer,
-                                        modifier = Modifier.padding(horizontal = 6.dp),
-                                    )
+                                    TransferConnector(info = transfer)
                                 }
+                                FlightCard(
+                                    w = w,
+                                    onClick = { onOpenFlight(w.id) },
+                                    selected = selectedFlightId == w.id,
+                                )
                             }
-                            FlightCard(
-                                w = w,
-                                onClick = { onOpenFlight(w.id) },
-                                selected = selectedFlightId == w.id,
-                            )
                         }
                     }
                 }

@@ -2,14 +2,41 @@ import SwiftUI
 
 struct ContentView: View {
     @Environment(FlightStore.self) private var store
+    @Environment(\.colorScheme) private var colorScheme
 
     @State private var selectedFlightID: String?
     @State private var didAutoSelect = false
 
+    /// 将连续中转的航班归入同一行程组；组内 spacing = 0 让中转条紧贴上下行程卡，组间留白区分独立行程
+    private struct JourneySegment: Identifiable {
+        let watched: WatchedFlight
+        let transferFromPrev: TransferInfo?
+        var id: String { watched.id }
+    }
+
+    private struct JourneyGroup: Identifiable {
+        let segments: [JourneySegment]
+        var id: String { segments.first?.id ?? UUID().uuidString }
+    }
+
+    private var journeyGroups: [JourneyGroup] {
+        let list = store.upcoming
+        guard !list.isEmpty else { return [] }
+        var groups: [[JourneySegment]] = []
+        for (idx, w) in list.enumerated() {
+            if idx > 0, let transfer = TransferDetector.between(list[idx - 1].flight, w.flight) {
+                groups[groups.count - 1].append(JourneySegment(watched: w, transferFromPrev: transfer))
+            } else {
+                groups.append([JourneySegment(watched: w, transferFromPrev: nil)])
+            }
+        }
+        return groups.map { JourneyGroup(segments: $0) }
+    }
+
     var body: some View {
         NavigationSplitView {
             sidebarContent
-                .navigationSplitViewColumnWidth(min: 280, ideal: 310, max: 380)
+                .navigationSplitViewColumnWidth(min: 288, ideal: 316, max: 380)
         } detail: {
             ZStack {
                 MacAtmosphericBackdrop()
@@ -74,7 +101,7 @@ struct ContentView: View {
                 }
                 .padding(10)
                 .frame(maxWidth: .infinity, alignment: .leading)
-                .background(Color.orange.opacity(0.10), in: RoundedRectangle(cornerRadius: MacRadius.inner, style: .continuous))
+                .background(Color.orange.opacity(0.10), in: RoundedRectangle(cornerRadius: MacRadius.card, style: .continuous))
                 .padding(.horizontal, 12)
                 .padding(.top, 8)
             }
@@ -93,47 +120,23 @@ struct ContentView: View {
                 )
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
             } else {
-                List(selection: $selectedFlightID) {
-                    let list = store.upcoming
-                    ForEach(Array(list.enumerated()), id: \.element.id) { index, watched in
-                        if index > 0, let transfer = TransferDetector.between(list[index - 1].flight, watched.flight) {
-                            HStack(spacing: 6) {
-                                Image(systemName: "arrow.triangle.branch")
-                                    .font(.caption2)
-                                Text("\(transfer.airportLabel)中转 · \(transfer.durationText)")
-                                    .font(.caption2.weight(.semibold).monospacedDigit())
-                                    .lineLimit(1)
-                                Spacer()
-                                Text(transfer.urgency.label)
-                                    .font(.caption2.weight(.bold))
+                ScrollView {
+                    LazyVStack(spacing: 14) {
+                        ForEach(journeyGroups) { group in
+                            // 同一中转行程内 spacing = 0，使独立中转小条上下紧贴两张行程卡且比例恒定
+                            VStack(spacing: 0) {
+                                ForEach(group.segments) { seg in
+                                    if let transfer = seg.transferFromPrev {
+                                        TransferBridgeStrip(info: transfer)
+                                    }
+                                    sidebarCard(seg.watched, isSelected: selectedFlightID == seg.watched.id)
+                                }
                             }
-                            .foregroundStyle(transfer.urgency.color)
-                            .padding(.horizontal, 10)
-                            .padding(.vertical, 6)
-                            .background(transfer.urgency.color.opacity(0.13), in: Capsule())
-                            .listRowSeparator(.hidden)
-                            .listRowInsets(EdgeInsets(top: 2, leading: 10, bottom: 2, trailing: 10))
                         }
-
-                        sidebarRow(watched)
-                            .tag(watched.id)
-                            .listRowInsets(EdgeInsets(top: 5, leading: 10, bottom: 5, trailing: 10))
-                            .contextMenu {
-                                Button("刷新") {
-                                    Task {
-                                        await store.refresh(watched.id)
-                                    }
-                                }
-                                Button("取消关注", role: .destructive) {
-                                    if selectedFlightID == watched.id {
-                                        selectedFlightID = nil
-                                    }
-                                    store.unwatch(watched.id)
-                                }
-                            }
                     }
+                    .padding(.horizontal, 12)
+                    .padding(.vertical, 10)
                 }
-                .listStyle(.sidebar)
             }
 
             // 侧栏底部同步状态条
@@ -224,51 +227,92 @@ struct ContentView: View {
             }
             .disabled(busy)
         }
-        .padding(8)
-        .background(.ultraThinMaterial, in: RoundedRectangle(cornerRadius: MacRadius.inner, style: .continuous))
+        .padding(10)
+        .background(.ultraThinMaterial, in: RoundedRectangle(cornerRadius: MacRadius.card, style: .continuous))
     }
 
-    private func sidebarRow(_ watched: WatchedFlight) -> some View {
+    private func sidebarCard(_ watched: WatchedFlight, isSelected: Bool) -> some View {
         let flight = watched.flight
-        return VStack(alignment: .leading, spacing: 6) {
-            HStack(spacing: 6) {
-                Text(flight.flightNo)
-                    .font(.headline.weight(.bold).monospacedDigit())
-                CategoryBadge(category: flight.category, compact: true)
-                Spacer(minLength: 4)
-                PhaseBadge(phase: flight.phase, compact: true)
-            }
+        let shape = RoundedRectangle(cornerRadius: MacRadius.card, style: .continuous)
 
-            HStack(alignment: .firstTextBaseline, spacing: 5) {
-                Text(flight.origin.code)
-                    .font(.subheadline.weight(.bold).monospacedDigit())
-                Text("→")
-                    .font(.caption2)
-                    .foregroundStyle(.tertiary)
-                Text(flight.destination.code)
-                    .font(.subheadline.weight(.bold).monospacedDigit())
-                Text("\(flight.origin.displayName) · \(flight.destination.displayName)")
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
-                    .lineLimit(1)
-            }
+        return Button {
+            selectedFlightID = watched.id
+        } label: {
+            VStack(alignment: .leading, spacing: 6) {
+                HStack(spacing: 6) {
+                    Text(flight.flightNo)
+                        .font(.headline.weight(.bold).monospacedDigit())
+                        .foregroundStyle(.primary)
+                    CategoryBadge(category: flight.category, compact: true)
+                    Spacer(minLength: 4)
+                    PhaseBadge(phase: flight.phase, compact: true)
+                }
 
-            HStack(spacing: 6) {
-                Text(TimeFmt.dateLabel(flight.departure.planned ?? flight.departure.best, flight.origin.timeZone))
-                    .font(.caption.monospacedDigit())
-                    .foregroundStyle(.secondary)
-                Text(TimeFmt.hm(flight.departure.best, flight.origin.timeZone))
-                    .font(.caption.weight(.semibold).monospacedDigit())
-                Text("→")
-                    .font(.caption2)
-                    .foregroundStyle(.tertiary)
-                Text(TimeFmt.hm(flight.arrival.best, flight.destination.timeZone,
-                                relativeTo: flight.departure.planned, flight.origin.timeZone))
-                    .font(.caption.weight(.semibold).monospacedDigit())
-                Spacer(minLength: 4)
-                DelayBadge(minutes: flight.departureDelayMinutes, compact: true)
+                HStack(alignment: .firstTextBaseline, spacing: 5) {
+                    Text(flight.origin.code)
+                        .font(.subheadline.weight(.bold).monospacedDigit())
+                        .foregroundStyle(.primary)
+                    Text("→")
+                        .font(.caption2)
+                        .foregroundStyle(.tertiary)
+                    Text(flight.destination.code)
+                        .font(.subheadline.weight(.bold).monospacedDigit())
+                        .foregroundStyle(.primary)
+                    Text("\(flight.origin.displayName) · \(flight.destination.displayName)")
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                        .lineLimit(1)
+                }
+
+                HStack(spacing: 6) {
+                    Text(TimeFmt.dateLabel(flight.departure.planned ?? flight.departure.best, flight.origin.timeZone))
+                        .font(.caption.monospacedDigit())
+                        .foregroundStyle(.secondary)
+                    Text(TimeFmt.hm(flight.departure.best, flight.origin.timeZone))
+                        .font(.caption.weight(.semibold).monospacedDigit())
+                        .foregroundStyle(.primary)
+                    Text("→")
+                        .font(.caption2)
+                        .foregroundStyle(.tertiary)
+                    Text(TimeFmt.hm(flight.arrival.best, flight.destination.timeZone,
+                                    relativeTo: flight.departure.planned, flight.origin.timeZone))
+                        .font(.caption.weight(.semibold).monospacedDigit())
+                        .foregroundStyle(.primary)
+                    Spacer(minLength: 4)
+                    DelayBadge(minutes: flight.departureDelayMinutes, compact: true)
+                }
+            }
+            .padding(.horizontal, 13)
+            .padding(.vertical, 11)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .background {
+                if isSelected {
+                    shape.fill(Color.accentColor.opacity(colorScheme == .dark ? 0.22 : 0.14))
+                } else {
+                    shape.fill(colorScheme == .dark ? Color.white.opacity(0.06) : Color.black.opacity(0.035))
+                }
+            }
+            .overlay {
+                shape.strokeBorder(
+                    isSelected ? Color.accentColor.opacity(0.85) : Color.primary.opacity(0.08),
+                    lineWidth: isSelected ? 1.5 : 0.75
+                )
+            }
+            .contentShape(shape)
+        }
+        .buttonStyle(.plain)
+        .contextMenu {
+            Button("刷新") {
+                Task {
+                    await store.refresh(watched.id)
+                }
+            }
+            Button("取消关注", role: .destructive) {
+                if selectedFlightID == watched.id {
+                    selectedFlightID = nil
+                }
+                store.unwatch(watched.id)
             }
         }
-        .padding(.vertical, 4)
     }
 }

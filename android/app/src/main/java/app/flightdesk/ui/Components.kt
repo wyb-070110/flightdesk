@@ -9,6 +9,8 @@ import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.offset
@@ -370,49 +372,43 @@ fun FlightCard(
     }
 }
 
+/**
+ * 独立中转粘连小条：
+ * - 上下与相邻两张行程卡无缝紧贴（组内 spacing = 0）
+ * - 左右内缩超过卡片 24dp 圆角区，确保上下边缘 100% 贴合卡片水平直边
+ * - 固定长宽比 aspectRatio(7.2f)，无论选中上方还是下方行程，比例始终不变
+ */
 @Composable
 fun TransferConnector(info: TransferInfo, modifier: Modifier = Modifier) {
     val pair = FlightTheme.semantic.tone(info.urgency.tone)
-    val scheme = MaterialTheme.colorScheme
     Surface(
-        modifier = modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(18.dp),
-        color = pair.container.copy(alpha = if (FlightTheme.semantic.isDark) 0.78f else 0.88f),
+        modifier = modifier
+            .fillMaxWidth()
+            .padding(horizontal = 28.dp)
+            .aspectRatio(7.2f),
+        shape = RoundedCornerShape(14.dp),
+        color = pair.container.copy(alpha = if (FlightTheme.semantic.isDark) 0.84f else 0.92f),
         contentColor = pair.content,
     ) {
         Row(
             modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 14.dp, vertical = 10.dp),
+                .fillMaxSize()
+                .padding(horizontal = 14.dp),
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(10.dp),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {
             Icon(
                 imageVector = Icons.Rounded.ConnectingAirports,
                 contentDescription = null,
                 modifier = Modifier.size(18.dp),
             )
-            Column(
+            Text(
+                text = "${info.airportLabel}中转 · ${info.durationText}",
+                style = MaterialTheme.typography.labelLarge.merge(TnumStyle).copy(fontWeight = FontWeight.SemiBold),
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
                 modifier = Modifier.weight(1f),
-                verticalArrangement = Arrangement.spacedBy(2.dp),
-            ) {
-                Text(
-                    text = "${info.airportLabel}中转 · ${info.durationText}",
-                    style = MaterialTheme.typography.labelLarge.merge(TnumStyle).copy(fontWeight = FontWeight.SemiBold),
-                    maxLines = 1,
-                )
-                val sub = listOfNotNull(
-                    info.titleText,
-                    info.terminalNote,
-                ).joinToString(" · ")
-                Text(
-                    text = sub,
-                    color = pair.content.copy(alpha = 0.82f),
-                    style = MaterialTheme.typography.labelSmall.merge(TnumStyle),
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
-            }
+            )
             Surface(
                 shape = CircleShape,
                 color = pair.content.copy(alpha = if (FlightTheme.semantic.isDark) 0.22f else 0.14f),

@@ -302,16 +302,16 @@ struct FlightDetailView: View {
                         .lineLimit(2)
                         .textSelection(.enabled)
                 }
-                .padding(12)
+                .padding(14)
                 .frame(maxWidth: .infinity, alignment: .leading)
-                .background(
-                    RoundedRectangle(cornerRadius: 10, style: .continuous)
-                        .fill(Color(nsColor: .controlBackgroundColor))
-                )
-                .overlay(
-                    RoundedRectangle(cornerRadius: 10, style: .continuous)
-                        .strokeBorder(Color.primary.opacity(0.08), lineWidth: 1)
-                )
+                .background {
+                    let shape = RoundedRectangle(cornerRadius: MacRadius.card, style: .continuous)
+                    if #available(macOS 26.0, *) {
+                        shape.fill(Color.primary.opacity(0.03)).glassEffect(.regular, in: shape)
+                    } else {
+                        shape.fill(.regularMaterial)
+                    }
+                }
             }
         }
     }
@@ -360,9 +360,9 @@ struct FlightDetailView: View {
                     Label("延误原因：\(reason)", systemImage: "exclamationmark.triangle.fill")
                         .font(.subheadline.weight(.semibold))
                         .foregroundStyle(.orange)
-                        .padding(10)
+                        .padding(12)
                         .frame(maxWidth: .infinity, alignment: .leading)
-                        .background(Color.orange.opacity(0.12), in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+                        .background(Color.orange.opacity(0.12), in: RoundedRectangle(cornerRadius: MacRadius.card, style: .continuous))
                 }
                 ForEach(groups, id: \.0) { title, icon, items in
                     let shown = items.filter { nonEmpty($0.1) != nil }
@@ -380,10 +380,16 @@ struct FlightDetailView: View {
                                             .lineLimit(2)
                                             .textSelection(.enabled)
                                     }
-                                    .padding(12)
+                                    .padding(14)
                                     .frame(maxWidth: .infinity, alignment: .leading)
-                                    .background(RoundedRectangle(cornerRadius: 10, style: .continuous).fill(Color(nsColor: .controlBackgroundColor)))
-                                    .overlay(RoundedRectangle(cornerRadius: 10, style: .continuous).strokeBorder(Color.primary.opacity(0.08), lineWidth: 1))
+                                    .background {
+                                        let shape = RoundedRectangle(cornerRadius: MacRadius.card, style: .continuous)
+                                        if #available(macOS 26.0, *) {
+                                            shape.fill(Color.primary.opacity(0.03)).glassEffect(.regular, in: shape)
+                                        } else {
+                                            shape.fill(.regularMaterial)
+                                        }
+                                    }
                                 }
                             }
                         }

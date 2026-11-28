@@ -194,15 +194,60 @@ struct DemoTag: View {
     }
 }
 
-// MARK: - macOS 27 同心圆角规范（与系统窗口边界对齐）
+// MARK: - macOS 27 统一圆角规范（全局对齐系统窗口连续圆角曲率）
 
 enum MacRadius {
-    /// 一级卡片与地图容器（与 macOS 27 窗口外圆角保持同心关系）
+    /// 全局统一圆角（卡片、侧栏行程卡、地图、信息格、天气格、菜单栏卡全部统一）
     static let card: CGFloat = 16
-    /// 卡片内嵌区块、信息格、天气格、提示条
-    static let inner: CGFloat = 10
-    /// 紧凑控件与菜单栏小卡
-    static let control: CGFloat = 8
+    static let inner: CGFloat = 16
+    static let control: CGFloat = 16
+}
+
+// MARK: - 中转粘连小条（固定长宽比，上下无缝贴合相邻两段行程卡）
+
+struct TransferBridgeStrip: View {
+    let info: TransferInfo
+    @Environment(\.colorScheme) private var colorScheme
+
+    /// 固定长宽比：无论选中上方航班、下方航班还是调整侧栏宽度，比例始终恒定
+    private static let fixedAspectRatio: CGFloat = 7.2
+
+    var body: some View {
+        let shape = RoundedRectangle(cornerRadius: MacRadius.card, style: .continuous)
+        HStack(spacing: 6) {
+            Image(systemName: "arrow.triangle.branch")
+                .font(.caption2.weight(.semibold))
+            Text("\(info.airportLabel)中转 · \(info.durationText)")
+                .font(.caption.weight(.semibold).monospacedDigit())
+                .lineLimit(1)
+                .minimumScaleFactor(0.85)
+            Spacer(minLength: 4)
+            Text(info.urgency.label)
+                .font(.caption2.weight(.bold))
+                .padding(.horizontal, 7)
+                .padding(.vertical, 2)
+                .background(info.urgency.color.opacity(colorScheme == .dark ? 0.24 : 0.16), in: Capsule())
+        }
+        .foregroundStyle(info.urgency.color)
+        .padding(.horizontal, 12)
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .background {
+            if #available(macOS 26.0, *) {
+                shape
+                    .fill(info.urgency.color.opacity(colorScheme == .dark ? 0.18 : 0.14))
+                    .glassEffect(.regular, in: shape)
+            } else {
+                shape
+                    .fill(.ultraThinMaterial)
+                    .overlay(shape.fill(info.urgency.color.opacity(0.14)))
+                    .overlay(shape.strokeBorder(info.urgency.color.opacity(0.28), lineWidth: 0.75))
+            }
+        }
+        .aspectRatio(Self.fixedAspectRatio, contentMode: .fit)
+        // 左右内缩超过卡片 16pt 圆角区，确保上下边缘 100% 紧贴上下两张行程卡水平直边
+        .padding(.horizontal, 22)
+        .zIndex(1)
+    }
 }
 
 // MARK: - macOS 27 Liquid Glass 卡片容器
