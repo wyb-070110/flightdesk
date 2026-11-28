@@ -9,6 +9,7 @@ import org.osmdroid.config.Configuration
 class FlightDeskApp : Application() {
     override fun onCreate() {
         super.onCreate()
+        app.flightdesk.data.Airports.init(this)
         FlightRepo.init(this)
         // FCM 推送：云端配置好后自动注册设备；没有 google-services.json 时自动跳过
         app.flightdesk.push.PushSetup.start(this)

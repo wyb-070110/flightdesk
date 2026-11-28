@@ -25,3 +25,15 @@ CREATE TABLE IF NOT EXISTS devices (
   created_at INTEGER NOT NULL,
   last_seen  INTEGER NOT NULL
 );
+
+-- 全球 IATA 机场库（由开源 mwgg/Airports 导入，供航班坐标/时区补全与搜索联想）
+CREATE TABLE IF NOT EXISTS airports (
+  code      TEXT PRIMARY KEY,
+  name      TEXT NOT NULL,
+  lat       REAL NOT NULL,
+  lon       REAL NOT NULL,
+  tz        TEXT NOT NULL,
+  country   TEXT NOT NULL,
+  continent TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS airports_name ON airports (name);

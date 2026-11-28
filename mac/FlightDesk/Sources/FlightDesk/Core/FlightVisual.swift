@@ -61,28 +61,10 @@ struct FlightVisual: Codable, Hashable, Sendable {
 }
 
 enum AirportRegion {
-    /// 机场 → (国家/地区代码, 大洲)。大洲：AS 亚洲 / OC 大洋洲 / EU 欧洲 / NA 北美 / SA 南美 / AF 非洲
-    static let table: [String: (country: String, continent: String)] = [
-        // 中国大陆
-        "PEK": ("CN", "AS"), "PKX": ("CN", "AS"), "PVG": ("CN", "AS"), "SHA": ("CN", "AS"), "CAN": ("CN", "AS"),
-        "SZX": ("CN", "AS"), "CTU": ("CN", "AS"), "TFU": ("CN", "AS"), "CKG": ("CN", "AS"), "KMG": ("CN", "AS"),
-        "XIY": ("CN", "AS"), "HGH": ("CN", "AS"), "NKG": ("CN", "AS"), "WUH": ("CN", "AS"), "CSX": ("CN", "AS"),
-        "XMN": ("CN", "AS"), "FOC": ("CN", "AS"), "TAO": ("CN", "AS"), "TSN": ("CN", "AS"), "SHE": ("CN", "AS"),
-        "DLC": ("CN", "AS"), "HRB": ("CN", "AS"), "CGO": ("CN", "AS"), "SYX": ("CN", "AS"), "HAK": ("CN", "AS"),
-        "URC": ("CN", "AS"), "LHW": ("CN", "AS"), "NNG": ("CN", "AS"), "KWE": ("CN", "AS"), "LXA": ("CN", "AS"),
-        // 港澳台
-        "HKG": ("HK", "AS"), "MFM": ("MO", "AS"), "TPE": ("TW", "AS"),
-        // 亚洲
-        "NRT": ("JP", "AS"), "HND": ("JP", "AS"), "KIX": ("JP", "AS"), "ICN": ("KR", "AS"), "SIN": ("SG", "AS"),
-        "BKK": ("TH", "AS"), "KUL": ("MY", "AS"), "DXB": ("AE", "AS"), "DOH": ("QA", "AS"),
-        // 大洋洲
-        "AKL": ("NZ", "OC"), "CHC": ("NZ", "OC"), "WLG": ("NZ", "OC"), "ZQN": ("NZ", "OC"), "DUD": ("NZ", "OC"),
-        "SYD": ("AU", "OC"), "MEL": ("AU", "OC"), "BNE": ("AU", "OC"), "PER": ("AU", "OC"),
-        // 欧洲
-        "LHR": ("GB", "EU"), "CDG": ("FR", "EU"), "FRA": ("DE", "EU"), "AMS": ("NL", "EU"), "IST": ("TR", "EU"),
-        // 北美
-        "LAX": ("US", "NA"), "SFO": ("US", "NA"), "SEA": ("US", "NA"), "JFK": ("US", "NA"), "YVR": ("CA", "NA"),
-    ]
+    /// 机场 → (国家/地区代码, 大洲)。直接复用 AirportDB 全量 7,900+ 离线机场表。
+    static func lookup(_ code: String) -> (country: String, continent: String)? {
+        AirportDB.region(for: code)
+    }
 }
 
 extension Flight {
@@ -95,8 +77,8 @@ extension Flight {
     }
 
     var category: FlightCategory {
-        let o = AirportRegion.table[origin.code.uppercased()]
-        let d = AirportRegion.table[destination.code.uppercased()]
+        let o = AirportRegion.lookup(origin.code)
+        let d = AirportRegion.lookup(destination.code)
         let km = distanceKm
         let greaterChina: Set<String> = ["CN", "HK", "MO", "TW"]
         if let o, let d {

@@ -84,10 +84,37 @@ async function route(req: Request, env: Env): Promise<Response> {
     case "search": {
       const date = needDate(url.searchParams.get("date"));
       const fnum = url.searchParams.get("fnum");
-      if (fnum) return json({ flights: await withBudget(env, () => vf(env).flightsByNumber(normNo(fnum), date)) });
+      if (fnum) {
+        const flights = await withBudget(env, () => vf(env).flightsByNumber(normNo(fnum), date));
+        return json({ flights: await enrichFlights(env, flights) });
+      }
       const dep = url.searchParams.get("dep"), arr = url.searchParams.get("arr");
-      if (dep && arr) return json({ flights: await withBudget(env, () => vf(env).flightsByRoute(dep.toUpperCase(), arr.toUpperCase(), date)) });
+      if (dep && arr) {
+        const flights = await withBudget(env, () => vf(env).flightsByRoute(dep.toUpperCase(), arr.toUpperCase(), date));
+        return json({ flights: await enrichFlights(env, flights) });
+      }
       throw new HttpError(400, "需要 fnum，或 dep + arr");
+    }
+    case "airports": {
+      if (m === "GET" && seg.length === 2) {
+        const code = seg[1].trim().toUpperCase();
+        const row = await env.DB.prepare("SELECT * FROM airports WHERE code = ?").bind(code).first();
+        if (!row) throw new HttpError(404, `未找到机场 ${code}`);
+        return json({ airport: row });
+      }
+      if (m === "GET" && seg.length === 1) {
+        const q = (url.searchParams.get("q") ?? "").trim();
+        if (!q) return json({ airports: [] });
+        const upper = q.toUpperCase();
+        const { results } = await env.DB.prepare(
+          `SELECT code, name, lat, lon, tz, country, continent FROM airports
+           WHERE code LIKE ? OR name LIKE ?
+           ORDER BY CASE WHEN code = ? THEN 0 WHEN code LIKE ? THEN 1 ELSE 2 END, code
+           LIMIT 20`,
+        ).bind(`${upper}%`, `%${q}%`, upper, `${upper}%`).all();
+        return json({ airports: results ?? [] });
+      }
+      break;
     }
     case "weather": {
       const airport = (url.searchParams.get("airport") ?? "").toUpperCase();
@@ -153,6 +180,32 @@ async function addFlight(env: Env, flightNo: string, date: string, dep?: string)
   return storeFlight(env, f);
 }
 
+/** 从 D1 airports 表补全航班起降机场的坐标、时区和名称（兼容旧库无 airports 表时静默跳过） */
+async function enrichFlights(env: Env, flights: Flight[]): Promise<Flight[]> {
+  if (!flights.length) return flights;
+  const codes = [...new Set(flights.flatMap(f => [f.origin?.code, f.destination?.code]).filter(Boolean).map(c => c.toUpperCase()))];
+  if (!codes.length) return flights;
+  try {
+    const placeholders = codes.map(() => "?").join(",");
+    const { results } = await env.DB.prepare(
+      `SELECT code, name, lat, lon, tz FROM airports WHERE code IN (${placeholders})`,
+    ).bind(...codes).all();
+    const byCode = new Map<string, any>();
+    for (const r of results ?? []) byCode.set(String((r as any).code).toUpperCase(), r);
+    for (const f of flights) {
+      for (const ap of [f.origin, f.destination]) {
+        const hit = ap?.code ? byCode.get(ap.code.toUpperCase()) : undefined;
+        if (!hit) continue;
+        if (!ap.name) ap.name = hit.name;
+        if (!ap.timeZoneID && hit.tz) ap.timeZoneID = hit.tz;
+        if (ap.latitude == null && hit.lat != null) ap.latitude = Number(hit.lat);
+        if (ap.longitude == null && hit.lon != null) ap.longitude = Number(hit.lon);
+      }
+    }
+  } catch { /* 测试内存库或未初始化表时跳过 */ }
+  return flights;
+}
+
 /** 存入关注列表（已存在则更新数据） */
 async function storeFlight(env: Env, f: Flight): Promise<Watched> {
   if (!f.flightNo || !/^[A-Z0-9]{2}\d{1,4}$/.test(f.flightNo) || !/^\d{4}-\d{2}-\d{2}$/.test(f.date ?? "") || !f.origin?.code
@@ -160,6 +213,7 @@ async function storeFlight(env: Env, f: Flight): Promise<Watched> {
     throw new HttpError(400, "航班数据不完整");
   }
   if (f.isDemo) throw new HttpError(400, "演示数据不能存到云端");
+  await enrichFlights(env, [f]);
   f.id = flightId(f);
   f.shareCodes ??= [];
   f.raw ??= {};
@@ -181,6 +235,7 @@ async function refresh(env: Env, row: any): Promise<Watched> {
     const list = await withBudget(env, () => vf(env).flightsByNumber(old.flightNo, old.date));
     const fresh = list.find(x => x.origin.code === old.origin.code) ?? list[0];
     if (!fresh) throw new HttpError(404, "数据源里找不到这个航班了");
+    await enrichFlights(env, [fresh]);
     fresh.id = old.id; // 保持 id 稳定
     if (fresh.phase === "departed" && fresh.registration) {
       const pos = await withBudget(env, () => vf(env).position(fresh.registration!)).catch(() => undefined);

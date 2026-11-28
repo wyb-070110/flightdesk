@@ -8,6 +8,7 @@ let package = Package(
         .executableTarget(
             name: "FlightDesk",
             path: "Sources/FlightDesk",
+            resources: [.process("Resources")],
             swiftSettings: [.swiftLanguageMode(.v5)]
         ),
         .testTarget(

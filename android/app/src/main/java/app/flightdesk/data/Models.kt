@@ -155,7 +155,7 @@ enum class RouteKind(val label: String) {
             return when {
                 ra == rb -> DOMESTIC
                 ra in greaterChina && rb in greaterChina -> REGIONAL
-                Airports.continent(ra) != Airports.continent(rb) -> INTERCONTINENTAL
+                Airports.continent(ra, a.code) != Airports.continent(rb, b.code) -> INTERCONTINENTAL
                 else -> INTERNATIONAL
             }
         }
