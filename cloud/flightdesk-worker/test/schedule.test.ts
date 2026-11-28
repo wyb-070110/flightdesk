@@ -1,0 +1,42 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { pollInterval, landingSummary } from "../src/schedule.ts";
+import { buildMessage } from "../src/fcm.ts";
+
+const now = Date.parse("2026-11-29T00:00:00Z");
+const at = (h: number) => new Date(now + h * 3600_000).toISOString();
+const base = (over: any = {}) => ({
+  id: "MU5104-2026-11-29-PEK", flightNo: "MU5104", date: "2026-11-29",
+  origin: { code: "PEK", city: "北京", terminal: "T2", timeZoneID: "Asia/Shanghai" },
+  destination: { code: "SHA", city: "上海", terminal: "T2", timeZoneID: "Asia/Shanghai" },
+  departure: { planned: at(30) }, arrival: { planned: at(32) }, phase: "scheduled",
+  shareCodes: [], raw: {}, lastUpdated: at(0), isDemo: false, ...over,
+}) as any;
+
+test("省钱刷新节奏", () => {
+  assert.equal(pollInterval(base(), 15, now), 12 * 3600);                                   // 一天以上
+  assert.equal(pollInterval(base({ departure: { planned: at(10) } }), 15, now), 3 * 3600);  // 3–24 小时
+  assert.equal(pollInterval(base({ departure: { planned: at(2) } }), 15, now), 15 * 60);    // 最后 3 小时
+  assert.equal(pollInterval(base({ phase: "departed" }), 15, now), 30 * 60);              // 飞行中
+  assert.equal(pollInterval(base({ phase: "arrived", arrival: { actual: at(-0.5) } }), 15, now), 15 * 60); // 等转盘
+  assert.equal(pollInterval(base({ phase: "arrived", arrival: { actual: at(-0.5) }, baggageClaim: "28" }), 15, now), undefined);
+  assert.equal(pollInterval(base({ phase: "arrived", arrival: { actual: at(-2) } }), 15, now), undefined);
+  assert.equal(pollInterval(base({ phase: "cancelled" }), 15, now), undefined);
+});
+
+test("落地摘要：到达时间、转盘、下一班", () => {
+  const f = base({ phase: "arrived", arrival: { planned: at(2), actual: "2026-11-29T02:38:00Z" }, baggageClaim: "28" });
+  const next = base({ id: "MU6734-x", flightNo: "MU6734", origin: { code: "SHA", timeZoneID: "Asia/Shanghai" },
+    departure: { planned: "2026-11-29T04:45:00Z" }, boardingGate: "C12" });
+  const s = landingSummary(f, next);
+  assert.equal(s.title, "MU5104 已落地 10:38");
+  assert.equal(s.body, "到达 上海 T2\n行李转盘 28\n下一班 MU6734 12:45 起飞 · 登机口 C12（还有 2 小时 7 分钟）");
+  assert.equal(landingSummary({ ...f, baggageClaim: undefined }).body, "到达 上海 T2\n行李转盘待公布，公布后再提醒你");
+});
+
+test("FCM 消息保留 24 小时，同航班只留最新", () => {
+  const m: any = buildMessage("tok", { title: "t", body: "b", data: { flightId: "MU5104-2026-11-29-PEK" } });
+  assert.equal(m.message.android.ttl, "86400s");
+  assert.equal(m.message.android.collapse_key, "MU5104-2026-11-29-PEK");
+  assert.equal((buildMessage("tok", { title: "t", body: "b" }) as any).message.android.collapse_key, undefined);
+});

@@ -95,7 +95,13 @@ export function buildMessage(token: string, msg: FcmMessage) {
     message: {
       token,
       data,
-      android: { priority: "HIGH", ttl: "3600s" },
+      // 飞行中手机没网：消息在 Google 那边最多保留 24 小时，落地联网后送达；
+      // 同一航班用同一个 collapse_key，离线期间积压的只留最后一条（落地摘要），不刷屏
+      android: {
+        priority: "HIGH",
+        ttl: "86400s",
+        ...(msg.data?.flightId ? { collapse_key: String(msg.data.flightId).slice(0, 60) } : {}),
+      },
     },
   };
 }

@@ -14,7 +14,7 @@ database_id = "<npx wrangler d1 create flightdesk 输出的 id>"
 
 [vars]
 NTFY_SERVER = "https://ntfy.sh"
-POLL_MINUTES = "10"        # 起飞前 4 小时内及飞行中的刷新间隔（每次查询 ¥0.5）
+POLL_MINUTES = "15"        # 起飞前最后 3 小时的刷新间隔（每次查询 ¥0.5；飞行中固定 30 分钟）
 DAILY_CALL_LIMIT = "150"   # 每天最多调用飞常准次数
 
 # 机密（用 wrangler secret put 设置，不写在这里）：

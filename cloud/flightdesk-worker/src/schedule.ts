@@ -1,0 +1,43 @@
+// 刷新节奏和落地摘要（纯函数，单独放一个文件方便测试）
+import type { Flight, Times } from "./variflight";
+
+const best = (t: Times) => t.actual ?? t.estimated ?? t.planned;
+const hm = (isoStr: string, tz: string) =>
+  new Intl.DateTimeFormat("en-GB", { timeZone: tz, hour: "2-digit", minute: "2-digit", hourCycle: "h23" }).format(new Date(isoStr));
+
+/** 自适应刷新间隔（秒）：>24h 6 小时一次；4–24h 1 小时；4h 内和飞行中按 POLL_MINUTES；到达后 1 小时内继续（等行李转盘） */
+export function pollInterval(f: Flight, minutes: number, now: number): number | undefined {
+  // 每次查询 ¥0.5，只在信息真正会变的时候勤查（一班国内航班约 28 次 ≈ ¥14）
+  if (f.phase === "cancelled") return;
+  if (f.phase === "arrived") {
+    if (f.baggageClaim) return;                       // 行李转盘已经知道了，不用再查
+    const arr = best(f.arrival);
+    return arr && now - Date.parse(arr) < 3600_000 ? 15 * 60 : undefined;   // 落地后 1 小时内每 15 分钟等转盘
+  }
+  if (f.phase === "departed") return 30 * 60;         // 飞行中半小时一次（状态 + 位置）
+  const dep = best(f.departure);
+  if (!dep) return 3 * 3600;
+  const hours = (Date.parse(dep) - now) / 3600_000;
+  if (hours > 24) return 12 * 3600;                   // 一天以上：半天一次
+  if (hours > 3) return 3 * 3600;                     // 3–24 小时：3 小时一次（登机口一般起飞前 1–2 小时才公布）
+  return minutes * 60;                                // 最后 3 小时：POLL_MINUTES（默认 15 分钟）
+}
+
+/** 落地时只推一条：实际到达时间、行李转盘、下一班（转机）。飞行中手机没网，落地后看这一条就够了 */
+export function landingSummary(f: Flight, next?: Flight): { title: string; body: string } {
+  const tz = f.destination.timeZoneID ?? "Asia/Shanghai";
+  const arr = best(f.arrival);
+  const lines = [
+    `到达 ${f.destination.city ?? f.destination.name ?? f.destination.code}${f.destination.terminal ? " " + f.destination.terminal : ""}`,
+    f.baggageClaim ? `行李转盘 ${f.baggageClaim}` : "行李转盘待公布，公布后再提醒你",
+  ];
+  if (next) {
+    const ntz = next.origin.timeZoneID ?? tz;
+    const dep = best(next.departure);
+    const gap = dep && arr ? Math.round((Date.parse(dep) - Date.parse(arr)) / 60000) : undefined;
+    lines.push(`下一班 ${next.flightNo}${dep ? " " + hm(dep, ntz) + " 起飞" : ""}` +
+      (next.boardingGate ? ` · 登机口 ${next.boardingGate}` : "") +
+      (gap !== undefined && gap > 0 ? `（还有 ${Math.floor(gap / 60) ? Math.floor(gap / 60) + " 小时 " : ""}${gap % 60} 分钟）` : ""));
+  }
+  return { title: `${f.flightNo} 已落地${arr ? " " + hm(arr, tz) : ""}`, body: lines.join("\n") };
+}

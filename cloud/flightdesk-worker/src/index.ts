@@ -10,6 +10,7 @@ import { parseServiceAccount, accessToken, sendToDevice, type FcmMessage } from 
 import { airportPlace, fetchForecast, type Place } from "./weather";
 import { resolvePlace } from "./places";
 import { brandRoute } from "./brands";
+import { pollInterval, landingSummary } from "./schedule";
 
 type D1Database = any;
 
@@ -256,7 +257,10 @@ async function refresh(env: Env, row: any): Promise<Watched> {
     }
     await env.DB.prepare("UPDATE flights SET data = ?, track = ?, last_polled = ?, last_error = NULL WHERE id = ?")
       .bind(JSON.stringify(fresh), JSON.stringify(track.slice(-500)), Date.now(), old.id).run();
-    for (const c of diff(old, fresh)) await push(env, c.title, c.body, 4, { type: "flight", flightId: old.id });
+    const changes = old.phase !== "arrived" && fresh.phase === "arrived"
+      ? [landingSummary(fresh, await nextWatchedFrom(env, fresh))]
+      : diff(old, fresh);
+    for (const c of changes) await push(env, c.title, c.body, 4, { type: "flight", flightId: old.id });
     return { flight: fresh, track, addedAt: row.added_at };
   } catch (e: any) {
     await env.DB.prepare("UPDATE flights SET last_polled = ?, last_error = ? WHERE id = ?")
@@ -293,20 +297,17 @@ export async function runCron(env: Env): Promise<{ checked: number; refreshed: n
   return { checked: results?.length ?? 0, refreshed, errors };
 }
 
-/** 自适应刷新间隔（秒）：>24h 6 小时一次；4–24h 1 小时；4h 内和飞行中按 POLL_MINUTES；到达后 1 小时内继续（等行李转盘） */
-export function pollInterval(f: Flight, minutes: number, now: number): number | undefined {
-  if (f.phase === "cancelled") return;
-  if (f.phase === "arrived") {
-    const arr = best(f.arrival);
-    return arr && now - Date.parse(arr) < 3600_000 ? minutes * 60 : undefined;
-  }
-  if (f.phase === "departed") return minutes * 60;
-  const dep = best(f.departure);
-  if (!dep) return 3600;
-  const hours = (Date.parse(dep) - now) / 3600_000;
-  if (hours > 24) return 6 * 3600;
-  if (hours > 4) return 3600;
-  return minutes * 60;
+
+// ───────────────────────── 落地摘要 ─────────────────────────
+
+
+/** 关注列表里从这个机场出发、24 小时内起飞的下一班 */
+async function nextWatchedFrom(env: Env, f: Flight): Promise<Flight | undefined> {
+  const arr = Date.parse(best(f.arrival) ?? "") || Date.now();
+  const { results } = await env.DB.prepare("SELECT data FROM flights WHERE dep = ? AND id != ?").bind(f.destination.code, f.id ?? "").all();
+  return (results ?? []).map((r: any) => JSON.parse(r.data) as Flight)
+    .filter(n => { const d = Date.parse(best(n.departure) ?? ""); return d > arr && d - arr < 86400_000; })
+    .sort((a, b) => Date.parse(best(a.departure)!) - Date.parse(best(b.departure)!))[0];
 }
 
 // ───────────────────────── 变化检测 ─────────────────────────
