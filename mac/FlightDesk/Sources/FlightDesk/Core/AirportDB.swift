@@ -33,7 +33,13 @@ enum AirportDB {
     static let table: [String: Entry] = loadBundledAirports()
 
     private static func loadBundledAirports() -> [String: Entry] {
-        guard let url = Bundle.module.url(forResource: "airports", withExtension: "json"),
+        var candidates: [URL?] = [
+            Bundle.main.url(forResource: "airports", withExtension: "json"),
+        ]
+        #if SWIFT_PACKAGE
+        candidates.insert(Bundle.module.url(forResource: "airports", withExtension: "json"), at: 0)
+        #endif
+        guard let url = candidates.compactMap({ $0 }).first,
               let data = try? Data(contentsOf: url),
               let raw = try? JSONSerialization.jsonObject(with: data) as? [String: [Any]] else {
             return fallback
