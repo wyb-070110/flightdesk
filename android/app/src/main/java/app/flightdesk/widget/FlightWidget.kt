@@ -65,7 +65,8 @@ import java.time.Instant
  * 场景位图背景 + 上下暗角；小 2×2 / 中 4×2 / 大 4×4（大号再列最多 3 个其他航班）。
  */
 class FlightWidget : GlanceAppWidget() {
-    override val sizeMode = SizeMode.Responsive(setOf(SMALL, MEDIUM, LARGE))
+    // Exact：拿到小组件的真实尺寸（Responsive 只给命中的档位尺寸，大号会算错能放几行）
+    override val sizeMode = SizeMode.Exact
 
     override suspend fun provideGlance(context: Context, id: GlanceId) {
         FlightRepo.init(context)
@@ -191,7 +192,9 @@ private fun WidgetContent(list: List<Watched>) {
                 size.height < LARGE_MIN -> Medium(f, now)
                 else -> {
                     Medium(f, now, GlanceModifier.fillMaxWidth().height(150.dp))
-                    Others(list.filterNot { it === main }, now)
+                    // 主航班区 150dp + 标题行约 26dp，每行 44dp：放得下几行就显示几行，不截半行
+                    val rows = ((size.height.value - 28f - 150f - 26f) / 44f).toInt().coerceIn(0, 3)
+                    Others(list.filterNot { it === main }, now, rows)
                 }
             }
         }
@@ -214,9 +217,10 @@ private fun Empty() {
 private fun Header(f: Flight, showAirline: Boolean) {
     Row(GlanceModifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
         Text(f.flightNo, style = style(W.Primary, 14.sp, bold = true, strike = f.phase == Phase.CANCELLED))
-        if (showAirline && f.airline != null) {
+        val airline = shortAirline(f.airline)
+        if (showAirline && airline != null) {
             Spacer(GlanceModifier.width(6.dp))
-            Text(f.airline, style = style(W.Secondary, 11.sp), maxLines = 1)
+            Text(airline, style = style(W.Secondary, 11.sp), maxLines = 1)
         }
         Spacer(GlanceModifier.width(6.dp))
         Chip(f.routeKind.label, W.Primary, W.categoryBg(f.routeKind))
@@ -315,8 +319,8 @@ private fun middleInfo(f: Flight, now: Instant): String {
 }
 
 @Composable
-private fun Others(list: List<Watched>, now: Instant) {
-    if (list.isEmpty()) return
+private fun Others(list: List<Watched>, now: Instant, maxRows: Int) {
+    if (list.isEmpty() || maxRows <= 0) return
     Spacer(GlanceModifier.height(6.dp))
     Row(GlanceModifier.fillMaxWidth()) {
         Text("其他关注航班", style = style(W.Tertiary, 10.sp))
@@ -324,7 +328,7 @@ private fun Others(list: List<Watched>, now: Instant) {
         Text("共 ${list.size + 1} 班", style = style(W.Tertiary, 10.sp))
     }
     Spacer(GlanceModifier.height(4.dp))
-    list.take(3).forEach { w ->
+    list.take(maxRows).forEach { w ->
         val f = w.flight
         Row(
             GlanceModifier.fillMaxWidth().height(40.dp).background(c(W.RowGlass)).cornerRadius(10.dp).padding(horizontal = 8.dp)
@@ -412,3 +416,16 @@ private const val PLANE_PATH =
     "M21,16v-2l-8,-5V3.5C13,2.67 12.33,2 11.5,2S10,2.67 10,3.5V9l-8,5v2l8,-2.5V19l-2,1.5V22l3.5,-1 3.5,1v-1.5L13,19v-5.5L21,16z"
 
 val FLIGHT_ID = androidx.glance.action.ActionParameters.Key<String>(MainActivity.EXTRA_FLIGHT_ID)
+
+/** 飞常准给的是公司全称（"中国东方航空股份有限公司"），小组件只放得下简称 */
+internal fun shortAirline(name: String?): String? {
+    if (name.isNullOrBlank()) return null
+    var n = name.trim()
+    for (suffix in listOf("股份有限公司", "有限责任公司", "有限公司", "集团")) n = n.removeSuffix(suffix)
+    return when (n) {
+        "中国国际航空" -> "中国国航"
+        "中国东方航空" -> "东方航空"
+        "中国南方航空" -> "南方航空"
+        else -> n
+    }
+}
