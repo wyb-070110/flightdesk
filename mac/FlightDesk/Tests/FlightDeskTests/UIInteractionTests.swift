@@ -82,8 +82,8 @@ final class UIInteractionTests: XCTestCase {
 
         // Simulate real connected cloud state (no orange demo banner at top of sidebar!)
         let prevCloudURL = UserDefaults.standard.string(forKey: "cloudURL")
-        UserDefaults.standard.set("https://flightdesk.wyb070110.workers.dev", forKey: "cloudURL")
-        store.cloudURL = "https://flightdesk.wyb070110.workers.dev"
+        UserDefaults.standard.set("https://flightdesk.example.workers.dev", forKey: "cloudURL")
+        store.cloudURL = "https://flightdesk.example.workers.dev"
         defer {
             if let prevCloudURL {
                 UserDefaults.standard.set(prevCloudURL, forKey: "cloudURL")
@@ -130,7 +130,7 @@ final class UIInteractionTests: XCTestCase {
         detailSV.reflectScrolledClipView(detailSV.contentView)
         XCTAssertGreaterThan(detailSV.contentView.bounds.origin.y, 200)
 
-        // 2. Measure Card 0 (MU6734) rendered pixel range when initially selected
+        // 2. Measure Card 0 rendered pixel range when initially selected
         let f0 = store.upcoming[0]
         let f1 = store.upcoming[1]
         let f2 = store.upcoming[2]
@@ -152,7 +152,7 @@ final class UIInteractionTests: XCTestCase {
         click(in: window, at: NSPoint(x: 235, y: window.frame.height - 400))
         XCTAssertEqual(currentSelectedID, f3.id)
 
-        // Click near BOTTOM of Card 0 (大同·武汉): previously this wrongly hit MU2593 when shifted upward!
+        // Click near BOTTOM of Card 0: previously this wrongly hit Card 1 when shifted upward!
         let card0BottomClickFromTop = card0VisualRange.upperBound - 10.0
         click(in: window, at: NSPoint(x: 235, y: window.frame.height - CGFloat(card0BottomClickFromTop)))
         XCTAssertEqual(
@@ -160,7 +160,7 @@ final class UIInteractionTests: XCTestCase {
             "Clicking bottom of visual Card 0 (\(card0BottomClickFromTop)pt from top) MUST select \(f0.flight.flightNo), never \(f1.flight.flightNo)!"
         )
 
-        // Select Card 2 (HU7715) and measure Card 1 (MU2593) by clicking ~65pt below Card 0's bottom (past 34pt transfer strip)
+        // Select Card 2 and measure Card 1 by clicking ~65pt below Card 0's bottom (past 34pt transfer strip)
         let card1MidFromTop = card0VisualRange.upperBound + 34.0 + 36.0
         click(in: window, at: NSPoint(x: 235, y: window.frame.height - CGFloat(card1MidFromTop)))
         XCTAssertEqual(currentSelectedID, f1.id)

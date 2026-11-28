@@ -13,7 +13,7 @@
 
 | 端 / 模块 | 版本 / 地址 | 当前状态 | 核心交付点 |
 | :--- | :--- | :---: | :--- |
-| **Cloudflare Worker + D1** | `https://flightdesk.wyb070110.workers.dev` | ✅ 线上运行中 | 接入 **7,918 座全球 IATA 机场库**（D1 `airports` 表 + `/api/airports`），补齐 `isDemo: false` 兼容 Swift 解码，配齐 4 项机密（含 `FCM_SERVICE_ACCOUNT`），已导入 4 趟真实待出行航班 |
+| **Cloudflare Worker + D1** | `https://flightdesk.<你的子域>.workers.dev` | ✅ 线上运行中 | 接入 **7,918 座全球 IATA 机场库**（D1 `airports` 表 + `/api/airports`），补齐 `isDemo: false` 兼容 Swift 解码，配齐 4 项机密（含 `FCM_SERVICE_ACCOUNT`），已导入 4 趟真实待出行航班 |
 | **Firebase Hosting + FCM** | `https://flightdesk-e7c73.web.app` | ✅ 线上运行中 | 绑定项目 `flightdesk-e7c73`，注册 `app.flightdesk`，打通云端 → Google FCM → 三星手机休眠唤醒推送链路 |
 | **Android 客户端** | `v2.0.0` (`versionCode = 2`) | ✅ 已装入 Z Fold 8 真机 | Android 17 Material 3 Expressive 重写、**Samsung Galaxy Z Fold 8 (`SM_F971B`) 内外屏自适应双栏**、新图标与浅/深色氛围背景、智能中转识别与粘连固定比例中转条、远期天气今日回退 |
 | **macOS 客户端 + 小组件** | `v2.0.0` (`/Applications/FlightDesk.app`) | ✅ 已安装并实机验证 | macOS 27 氛围画布重设计、全局统一连续圆角 (`16pt`)、粘连固定比例中转条、远期天气回退、修复分栏背景撑高与侧栏 `52pt` 安全区点击偏移（17 项单测含像素级点击对齐验证全过） |
@@ -32,7 +32,7 @@
   - 中转条锁定恒定长宽比 **`7.2`**（`aspectRatio(7.2)`），无论选中上方还是下方航班卡片，中转条长宽比始终恒定且不拦截点击。
 
 ### 2. 全球 7,918 座 IATA 机场库（三端同源）
-- 数据源整合开源 `mwgg/Airports` 与高频中文城市/机场名覆盖，解决了 `MU6734`（大同 `DAT` → 武汉 `WUH`）等支线机场此前缺失坐标与国家码导致误判「国际」航线的问题，并增加按时区（`Asia/Shanghai` 等）兜底识别：
+- 数据源整合开源 `mwgg/Airports` 与高频中文城市/机场名覆盖，解决了大同 `DAT` 等支线机场此前缺失坐标与国家码导致误判「国际」航线的问题，并增加按时区（`Asia/Shanghai` 等）兜底识别：
   - **Cloudflare D1**：表 `airports`（迁移文件 [0002_airports.sql](cloud/flightdesk-worker/migrations/0002_airports.sql)），Worker [index.ts](cloud/flightdesk-worker/src/index.ts) 新增 `enrichFlights()` 自动补全航线坐标、中文名与时区，并暴露 `GET /api/airports`。
   - **Android 离线包**：`android/app/src/main/assets/airports.json` + [Airports.kt](android/app/src/main/java/app/flightdesk/data/Airports.kt)（含无 Context 单元测试最小兜底表）。
   - **macOS 离线包**：`mac/FlightDesk/Sources/FlightDesk/Resources/airports.json` + [AirportDB.swift](mac/FlightDesk/Sources/FlightDesk/Core/AirportDB.swift)。
@@ -66,7 +66,7 @@
    ```bash
    npx -y firebase-tools@latest apps:sdkconfig ANDROID 1:511211425619:android:b4467182e600bb333fdba6 --project flightdesk-e7c73 -o android/app/google-services.json
    ```
-2. `cloud/flightdesk-worker/wrangler.toml`：Cloudflare Worker 本地配置（可参考同目录 `wrangler.toml.example`，线上 D1 `database_id = "1d0c24bf-80fa-4fb5-a0fc-9e9456f9ebd5"`）。线上 Worker 已配齐 4 项 Secret：`API_TOKEN`、`VARIFLIGHT_KEY`、`NTFY_TOPIC`、`FCM_SERVICE_ACCOUNT`。
+2. `cloud/flightdesk-worker/wrangler.toml`：Cloudflare Worker 本地配置（可参考同目录 `wrangler.toml.example`，`database_id` 填自己 `npx wrangler d1 create flightdesk` 得到的）。线上 Worker 已配齐 4 项 Secret：`API_TOKEN`、`VARIFLIGHT_KEY`、`NTFY_TOPIC`、`FCM_SERVICE_ACCOUNT`。
 3. `~/Library/Application Support/FlightDesk/cloud-token`：macOS 端本地保存的云端访问口令（权限 `0600`）。
 
 ---
