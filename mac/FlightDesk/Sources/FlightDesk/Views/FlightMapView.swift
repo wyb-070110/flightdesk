@@ -94,10 +94,10 @@ struct FlightMapView: View {
                 .background(Color(nsColor: .controlBackgroundColor))
             }
         }
-        .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
+        .clipShape(RoundedRectangle(cornerRadius: MacRadius.card, style: .continuous))
         .overlay(
-            RoundedRectangle(cornerRadius: 12, style: .continuous)
-                .strokeBorder(Color.primary.opacity(0.08), lineWidth: 1)
+            RoundedRectangle(cornerRadius: MacRadius.card, style: .continuous)
+                .strokeBorder(Color.primary.opacity(0.08), lineWidth: 0.75)
         )
         .onChange(of: flight.id) { _, _ in
             cameraPosition = .automatic

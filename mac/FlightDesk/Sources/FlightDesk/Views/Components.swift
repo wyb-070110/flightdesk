@@ -194,12 +194,23 @@ struct DemoTag: View {
     }
 }
 
+// MARK: - macOS 27 同心圆角规范（与系统窗口边界对齐）
+
+enum MacRadius {
+    /// 一级卡片与地图容器（与 macOS 27 窗口外圆角保持同心关系）
+    static let card: CGFloat = 16
+    /// 卡片内嵌区块、信息格、天气格、提示条
+    static let inner: CGFloat = 10
+    /// 紧凑控件与菜单栏小卡
+    static let control: CGFloat = 8
+}
+
 // MARK: - macOS 27 Liquid Glass 卡片容器
 
 struct CardSurface<Content: View>: View {
     @Environment(\.colorScheme) private var colorScheme
-    var cornerRadius: CGFloat = 20
-    var padding: CGFloat = 18
+    var cornerRadius: CGFloat = MacRadius.card
+    var padding: CGFloat = 16
     @ViewBuilder let content: () -> Content
 
     var body: some View {
@@ -232,7 +243,7 @@ struct CardSurface<Content: View>: View {
 
 struct GlassInsetTile<Content: View>: View {
     @Environment(\.colorScheme) private var colorScheme
-    var cornerRadius: CGFloat = 14
+    var cornerRadius: CGFloat = MacRadius.inner
     @ViewBuilder let content: () -> Content
 
     var body: some View {

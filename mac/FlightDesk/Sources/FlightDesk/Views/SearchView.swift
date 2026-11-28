@@ -47,7 +47,7 @@ struct SearchView: View {
                 }
                 .padding(12)
                 .frame(maxWidth: .infinity, alignment: .leading)
-                .background(Color.red.opacity(0.08), in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+                .background(Color.red.opacity(0.08), in: RoundedRectangle(cornerRadius: MacRadius.inner, style: .continuous))
             }
 
             resultsArea

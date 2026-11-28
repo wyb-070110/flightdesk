@@ -74,7 +74,7 @@ struct ContentView: View {
                 }
                 .padding(10)
                 .frame(maxWidth: .infinity, alignment: .leading)
-                .background(Color.orange.opacity(0.10), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+                .background(Color.orange.opacity(0.10), in: RoundedRectangle(cornerRadius: MacRadius.inner, style: .continuous))
                 .padding(.horizontal, 12)
                 .padding(.top, 8)
             }
@@ -186,7 +186,7 @@ struct ContentView: View {
         }
         .padding(12)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(Color.accentColor.opacity(0.08), in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+        .background(Color.accentColor.opacity(0.08), in: RoundedRectangle(cornerRadius: MacRadius.card, style: .continuous))
     }
 
     private func mailRow(_ f: MailFlight) -> some View {
@@ -225,7 +225,7 @@ struct ContentView: View {
             .disabled(busy)
         }
         .padding(8)
-        .background(.ultraThinMaterial, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+        .background(.ultraThinMaterial, in: RoundedRectangle(cornerRadius: MacRadius.inner, style: .continuous))
     }
 
     private func sidebarRow(_ watched: WatchedFlight) -> some View {

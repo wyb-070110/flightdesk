@@ -28,11 +28,6 @@ struct FlightDetailView: View {
                         previousFlightCard(w.flight.previous)
                         FlightMapView(flight: w.flight, track: w.track)
                             .frame(height: 320)
-                            .clipShape(RoundedRectangle(cornerRadius: 22, style: .continuous))
-                            .overlay(
-                                RoundedRectangle(cornerRadius: 22, style: .continuous)
-                                    .strokeBorder(Color.white.opacity(0.20), lineWidth: 0.75)
-                            )
                         weatherCard(w.flight)
                         footerSection(w)
                     }
@@ -524,7 +519,7 @@ struct FlightDetailView: View {
         }
         .padding(10)
         .frame(maxWidth: .infinity, minHeight: 72, alignment: .topLeading)
-        .background(RoundedRectangle(cornerRadius: 8, style: .continuous).fill(Color.secondary.opacity(0.08)))
+        .background(RoundedRectangle(cornerRadius: MacRadius.inner, style: .continuous).fill(Color.secondary.opacity(0.08)))
     }
 
     private func weatherTile(label: String, date: Date, tz: TimeZone, days: [WeatherDay]?) -> some View {
@@ -555,7 +550,7 @@ struct FlightDetailView: View {
         }
         .padding(10)
         .frame(maxWidth: .infinity, minHeight: 72, alignment: .topLeading)
-        .background(RoundedRectangle(cornerRadius: 8, style: .continuous).fill(Color.secondary.opacity(0.08)))
+        .background(RoundedRectangle(cornerRadius: MacRadius.inner, style: .continuous).fill(Color.secondary.opacity(0.08)))
     }
 
     /// 在预报里找某个当地日期：先按日期字符串匹配，匹配不上再按"今天起第几天"取
