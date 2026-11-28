@@ -30,6 +30,7 @@ import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DatePicker
 import androidx.compose.material3.DatePickerDefaults
 import androidx.compose.material3.DatePickerDialog
+import androidx.compose.material3.DatePickerState
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -524,7 +525,10 @@ private fun FlightDatePickerDialog(
     val initialMillis = remember(initialDate) {
         initialDate.atStartOfDay(ZoneOffset.UTC).toInstant().toEpochMilli()
     }
-    val pickerState = rememberDatePickerState(initialSelectedDateMillis = initialMillis)
+    // 日历一律用中文（不跟随系统语言），与 Mac 版一致
+    val pickerState = remember(initialMillis) {
+        DatePickerState(locale = java.util.Locale.SIMPLIFIED_CHINESE, initialSelectedDateMillis = initialMillis)
+    }
     var text by remember { mutableStateOf("") }
     var textError by remember { mutableStateOf(false) }
     var lastTextMillis by remember { mutableStateOf<Long?>(null) }
@@ -538,11 +542,6 @@ private fun FlightDatePickerDialog(
         }
     }
 
-    // 日历一律用中文（不跟随系统语言），与 Mac 版一致
-    val baseConfig = LocalConfiguration.current
-    val zhConfig = remember(baseConfig) {
-        android.content.res.Configuration(baseConfig).apply { setLocale(java.util.Locale.SIMPLIFIED_CHINESE) }
-    }
     DatePickerDialog(
         onDismissRequest = onDismiss,
         colors = DatePickerDefaults.colors(containerColor = FD.Surface),
@@ -633,7 +632,6 @@ private fun FlightDatePickerDialog(
                 }
             }
 
-            CompositionLocalProvider(LocalConfiguration provides zhConfig) {
             DatePicker(
                 state = pickerState,
                 title = null,
@@ -655,7 +653,6 @@ private fun FlightDatePickerDialog(
                     todayDateBorderColor = FD.Accent,
                 ),
             )
-            }
         }
     }
 }

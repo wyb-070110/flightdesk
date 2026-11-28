@@ -7,6 +7,7 @@ import {
   type Flight, type TrackPoint, type WeatherDay, type Phase,
 } from "./variflight";
 import { parseServiceAccount, accessToken, sendToDevice, type FcmMessage } from "./fcm";
+import { airportPlace, fetchForecast, type Place } from "./weather";
 
 type D1Database = any;
 
@@ -90,9 +91,10 @@ async function route(req: Request, env: Env): Promise<Response> {
     }
     case "weather": {
       const airport = (url.searchParams.get("airport") ?? "").toUpperCase();
-      // 调试：?raw=1 跳过缓存，原样返回飞常准的天气 JSON（花一次额度 ¥0.1），用来对齐解析
-      if (url.searchParams.get("raw") === "1") return json({ raw: await rawWeather(env, airport) });
-      return json({ days: await weather(env, airport) });
+      const lat = Number(url.searchParams.get("lat")), lon = Number(url.searchParams.get("lon"));
+      const place = Number.isFinite(lat) && Number.isFinite(lon) && url.searchParams.has("lat")
+        ? { lat, lon, tz: url.searchParams.get("tz") || "auto" } : undefined;
+      return json({ days: await weather(env, airport, place) });
     }
     case "mail":
       if (m === "GET" && seg.length === 1) return json({ flights: await listMail(env) });
@@ -316,32 +318,19 @@ async function resolveMail(env: Env, id: string, accept: boolean): Promise<{ ok:
   return { ok: true, watched };
 }
 
-// ───────────────────────── 天气（每个机场每天最多查一次） ─────────────────────────
+// ───────────────────────── 天气（Open-Meteo，免费；每个机场 3 小时缓存一次） ─────────────────────────
 
-async function weather(env: Env, airport: string): Promise<WeatherDay[]> {
+async function weather(env: Env, airport: string, place?: Place): Promise<WeatherDay[]> {
   if (!/^[A-Z]{3}$/.test(airport)) throw new HttpError(400, "airport 需要三字码");
-  const key = `${airport}:${shanghaiDate(Date.now())}`;
+  const p = place ?? airportPlace(airport);
+  if (!p) throw new HttpError(404, `内置机场表里没有 ${airport} 的坐标，暂时查不了天气`);
+  const key = `om:${airport}:${Math.floor(Date.now() / (3 * 3600_000))}`;
   const hit = await env.DB.prepare("SELECT data FROM weather_cache WHERE key = ?").bind(key).first();
   if (hit) return JSON.parse(hit.data);
-  const days = await withBudget(env, () => vf(env).weather(airport));
+  const days = await fetchForecast(p).catch((e: any) => { throw new HttpError(502, `天气服务暂时不可用：${e?.message ?? e}`); });
   await env.DB.prepare("INSERT OR REPLACE INTO weather_cache (key, data, at) VALUES (?, ?, ?)").bind(key, JSON.stringify(days), Date.now()).run();
   await env.DB.prepare("DELETE FROM weather_cache WHERE at < ?").bind(Date.now() - 3 * 86400_000).run();
   return days;
-}
-
-/** 原样取飞常准天气接口返回（调试用，不缓存） */
-async function rawWeather(env: Env, airport: string): Promise<unknown> {
-  if (!/^[A-Z]{3}$/.test(airport)) throw new HttpError(400, "airport 需要三字码");
-  if (!env.VARIFLIGHT_KEY) throw new HttpError(503, "云端还没有配置飞常准 API key");
-  return withBudget(env, async () => {
-    const r = await fetch(env.VARIFLIGHT_URL || "https://mcp.variflight.com/api/v1/mcp/data", {
-      method: "POST",
-      headers: { "X-VARIFLIGHT-KEY": env.VARIFLIGHT_KEY!, "Content-Type": "application/json" },
-      body: JSON.stringify({ endpoint: "futureAirportWeather", params: { code: airport, type: "1" } }),
-    });
-    const text = await r.text();
-    try { return { status: r.status, body: JSON.parse(text) }; } catch { return { status: r.status, body: text.slice(0, 4000) }; }
-  });
 }
 
 // ───────────────────────── 额度 / 推送 / 工具 ─────────────────────────
