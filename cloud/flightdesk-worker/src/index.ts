@@ -213,6 +213,7 @@ async function storeFlight(env: Env, f: Flight): Promise<Watched> {
     throw new HttpError(400, "航班数据不完整");
   }
   if (f.isDemo) throw new HttpError(400, "演示数据不能存到云端");
+  f.isDemo = false;
   await enrichFlights(env, [f]);
   f.id = flightId(f);
   f.shareCodes ??= [];
