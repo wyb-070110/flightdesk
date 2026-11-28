@@ -1,3 +1,5 @@
+import java.util.Properties
+
 plugins {
     id("com.android.application")
     id("org.jetbrains.kotlin.android")
@@ -11,6 +13,15 @@ if (file("google-services.json").exists()) {
     apply(plugin = "com.google.gms.google-services")
 }
 
+// 正式签名：密钥和密码不进仓库，放在本机 ~/Documents/FlightDesk 签名/keystore.properties
+// （或用环境变量 FLIGHTDESK_SIGNING 指向别的位置）。找不到时 release 回退到调试签名，照样能编译。
+val releaseSigning = Properties().apply {
+    val f = file(System.getenv("FLIGHTDESK_SIGNING")
+        ?: "${System.getProperty("user.home")}/Documents/FlightDesk 签名/keystore.properties")
+    if (f.exists()) f.reader(Charsets.UTF_8).use { load(it) }   // 路径里有中文，按 UTF-8 读
+}
+if (releaseSigning.isEmpty) logger.warn("FlightDesk：没找到正式签名，release 用调试签名（这样打的包不能覆盖安装正式版）")
+
 android {
     namespace = "app.flightdesk"
     compileSdk = 35
@@ -19,8 +30,18 @@ android {
         applicationId = "app.flightdesk"
         minSdk = 29
         targetSdk = 35
-        versionCode = 4
-        versionName = "2.2.0"
+        versionCode = 5
+        versionName = "2.2.1"
+    }
+
+    signingConfigs {
+        if (!releaseSigning.isEmpty) create("release") {
+            storeFile = file(releaseSigning.getProperty("storeFile"))
+            storePassword = releaseSigning.getProperty("storePassword")
+            keyAlias = releaseSigning.getProperty("keyAlias")
+            keyPassword = releaseSigning.getProperty("keyPassword")
+            storeType = "pkcs12"
+        }
     }
 
     buildTypes {
@@ -29,8 +50,7 @@ android {
             isMinifyEnabled = true
             isShrinkResources = true
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
-            // 自用：release 也用 debug 签名，方便直接安装
-            signingConfig = signingConfigs.getByName("debug")
+            signingConfig = signingConfigs.findByName("release") ?: signingConfigs.getByName("debug")
         }
     }
     compileOptions {

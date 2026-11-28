@@ -7,3 +7,7 @@ local.properties
 # Firebase 配置，含项目信息，不进公开仓库
 app/google-services.json
 release/
+# 签名密钥绝不能进仓库
+*.keystore
+*.jks
+keystore.properties
