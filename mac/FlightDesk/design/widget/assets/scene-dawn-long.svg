@@ -4,7 +4,7 @@
       <stop offset="0%" stop-color="#14112E"/>
       <stop offset="35%" stop-color="#3E2A5C"/>
       <stop offset="68%" stop-color="#9A4E76"/>
-      <stop offset="100%" stop-color="#EE9368"/>
+      <stop offset="100%" stop-color="#9A5F43"/>
     </linearGradient>
     <radialGradient id="terminatorGlow" cx="0.62" cy="0.72" r="0.54">
       <stop offset="0%" stop-color="#FFF0C4" stop-opacity="0.92"/>

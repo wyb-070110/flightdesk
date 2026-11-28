@@ -233,12 +233,24 @@ struct SceneBackground: View {
             let isCancelled = flight?.phase == .cancelled
 
             GeometryReader { geo in
-                ZStack {
+                ZStack(alignment: .top) {
                     WidgetAsset.image(sceneName)
                         .scaledToFill()
                         .frame(width: geo.size.width, height: geo.size.height)
                         .clipped()
                         .saturation(isCancelled ? 0.12 : 1.0)
+
+                    // Subtle top scrim so background stars/decorations never obscure header text
+                    LinearGradient(
+                        colors: [
+                            Color.black.opacity(0.38),
+                            Color.black.opacity(0.14),
+                            Color.clear
+                        ],
+                        startPoint: .top,
+                        endPoint: .bottom
+                    )
+                    .frame(height: 52)
 
                     if isCancelled {
                         WidgetPalette.cancelledVeil
@@ -282,15 +294,19 @@ struct SmallView: View {
                     .foregroundStyle(WidgetPalette.textPrimary)
                     .strikethrough(isCancelled, color: WidgetPalette.statusForeground(for: .cancelled))
                     .lineLimit(1)
+                    .fixedSize(horizontal: true, vertical: false)
+                    .shadow(color: isFullColor ? .black.opacity(0.6) : .clear, radius: 2, x: 0, y: 1)
 
                 Spacer(minLength: 2)
 
                 CategoryCapsule(category: visual.category, isFullColor: isFullColor, compact: true)
+                    .fixedSize(horizontal: true, vertical: false)
             }
 
             // Second row: status badge (+ delay minutes if delayed)
             HStack(spacing: 4) {
                 StatusBadge(flight: flight, isFullColor: isFullColor, compact: true)
+                    .fixedSize(horizontal: true, vertical: false)
                 if isDelayed, let delayMins, delayMins > 0 {
                     Text("晚\(delayMins)分")
                         .font(.system(size: 10, weight: .bold))
@@ -298,6 +314,8 @@ struct SmallView: View {
                         .foregroundStyle(WidgetPalette.textDelayHighlight)
                         .widgetAccentable()
                         .lineLimit(1)
+                        .fixedSize(horizontal: true, vertical: false)
+                        .shadow(color: isFullColor ? .black.opacity(0.6) : .clear, radius: 2, x: 0, y: 1)
                 }
             }
             .padding(.top, 5)
@@ -310,7 +328,8 @@ struct SmallView: View {
                     .font(.system(size: 18, weight: .bold, design: .rounded))
                     .foregroundStyle(WidgetPalette.textPrimary)
                     .lineLimit(1)
-                    .minimumScaleFactor(0.8)
+                    .fixedSize(horizontal: true, vertical: false)
+                    .shadow(color: isFullColor ? .black.opacity(0.5) : .clear, radius: 2, x: 0, y: 1)
 
                 FlightRouteTrack(
                     flight: flight,
@@ -324,7 +343,8 @@ struct SmallView: View {
                     .font(.system(size: 18, weight: .bold, design: .rounded))
                     .foregroundStyle(WidgetPalette.textPrimary)
                     .lineLimit(1)
-                    .minimumScaleFactor(0.8)
+                    .fixedSize(horizontal: true, vertical: false)
+                    .shadow(color: isFullColor ? .black.opacity(0.5) : .clear, radius: 2, x: 0, y: 1)
             }
 
             // Intercontinental quick tag (duration & tz diff) when applicable
@@ -492,15 +512,20 @@ private struct HeroFlightCard: View {
                     .foregroundStyle(WidgetPalette.textPrimary)
                     .strikethrough(isCancelled, color: WidgetPalette.statusForeground(for: .cancelled))
                     .lineLimit(1)
+                    .fixedSize(horizontal: true, vertical: false)
+                    .shadow(color: isFullColor ? .black.opacity(0.6) : .clear, radius: 2, x: 0, y: 1)
 
                 if let airline = flight.airline, !airline.isEmpty {
                     Text(airline)
                         .font(.system(size: 11, weight: .medium))
                         .foregroundStyle(WidgetPalette.textSecondary)
                         .lineLimit(1)
+                        .minimumScaleFactor(0.8)
+                        .shadow(color: isFullColor ? .black.opacity(0.55) : .clear, radius: 2, x: 0, y: 1)
                 }
 
                 CategoryCapsule(category: visual.category, isFullColor: isFullColor, compact: false)
+                    .fixedSize(horizontal: true, vertical: false)
 
                 Spacer(minLength: 4)
 
@@ -512,9 +537,13 @@ private struct HeroFlightCard: View {
                             .foregroundStyle(WidgetPalette.textDelayHighlight)
                             .widgetAccentable()
                             .lineLimit(1)
+                            .fixedSize(horizontal: true, vertical: false)
+                            .shadow(color: isFullColor ? .black.opacity(0.6) : .clear, radius: 2, x: 0, y: 1)
                     }
                     StatusBadge(flight: flight, isFullColor: isFullColor, compact: false)
+                        .fixedSize(horizontal: true, vertical: false)
                 }
+                .layoutPriority(1)
             }
 
             Spacer(minLength: 6)
@@ -526,12 +555,16 @@ private struct HeroFlightCard: View {
                         .font(.system(size: 24, weight: .bold, design: .rounded))
                         .foregroundStyle(WidgetPalette.textPrimary)
                         .lineLimit(1)
+                        .fixedSize(horizontal: true, vertical: false)
+                        .shadow(color: isFullColor ? .black.opacity(0.5) : .clear, radius: 2, x: 0, y: 1)
 
                     Text(WidgetFormatter.airportSublabel(flight.origin))
                         .font(.system(size: 11, weight: .medium))
                         .foregroundStyle(WidgetPalette.textSecondary)
                         .lineLimit(1)
+                        .minimumScaleFactor(0.85)
                 }
+                .layoutPriority(1)
 
                 VStack(spacing: 4) {
                     FlightRouteTrack(
@@ -566,12 +599,16 @@ private struct HeroFlightCard: View {
                         .font(.system(size: 24, weight: .bold, design: .rounded))
                         .foregroundStyle(WidgetPalette.textPrimary)
                         .lineLimit(1)
+                        .fixedSize(horizontal: true, vertical: false)
+                        .shadow(color: isFullColor ? .black.opacity(0.5) : .clear, radius: 2, x: 0, y: 1)
 
                     Text(WidgetFormatter.airportSublabel(flight.destination))
                         .font(.system(size: 11, weight: .medium))
                         .foregroundStyle(WidgetPalette.textSecondary)
                         .lineLimit(1)
+                        .minimumScaleFactor(0.85)
                 }
+                .layoutPriority(1)
             }
 
             Spacer(minLength: 6)
@@ -584,13 +621,21 @@ private struct HeroFlightCard: View {
                     referenceBase: flight.departure.planned,
                     referenceTZ: flight.origin.timeZone,
                     isDelayed: isDelayed,
+                    showPlannedStrikethrough: isDelayed,
                     isCancelled: isCancelled,
                     alignment: .leading
                 )
+                .layoutPriority(2)
 
                 Spacer(minLength: 4)
 
-                CenterStatusMeta(flight: flight, now: now, showExtended: showExtendedFooter)
+                CenterStatusMeta(
+                    flight: flight,
+                    now: now,
+                    isDelayed: isDelayed,
+                    showExtended: showExtendedFooter
+                )
+                .layoutPriority(1)
 
                 Spacer(minLength: 4)
 
@@ -600,9 +645,11 @@ private struct HeroFlightCard: View {
                     referenceBase: flight.departure.best ?? flight.departure.planned,
                     referenceTZ: flight.origin.timeZone,
                     isDelayed: isDelayed && flight.arrival.planned != flight.arrival.best,
+                    showPlannedStrikethrough: false,
                     isCancelled: isCancelled,
                     alignment: .trailing
                 )
+                .layoutPriority(2)
             }
         }
         .foregroundStyle(WidgetPalette.textPrimary)
@@ -797,13 +844,16 @@ private struct TimeDisplayView: View {
     let referenceBase: Date?
     let referenceTZ: TimeZone
     let isDelayed: Bool
+    let showPlannedStrikethrough: Bool
     let isCancelled: Bool
     let alignment: HorizontalAlignment
 
     var body: some View {
         let best = times.best
         let planned = times.planned
-        let showStrikethrough = isDelayed && planned != nil && best != nil && planned != best
+        let hasPlannedChange = planned != nil && best != nil && planned != best
+        let showStrikethrough = showPlannedStrikethrough && hasPlannedChange
+        let highlightDelayed = isDelayed && hasPlannedChange
         let dayOff = WidgetFormatter.dayOffset(
             from: referenceBase,
             baseTZ: referenceTZ,
@@ -819,6 +869,7 @@ private struct TimeDisplayView: View {
                     .strikethrough(true, color: WidgetPalette.textStrikethrough)
                     .foregroundStyle(WidgetPalette.textStrikethrough)
                     .lineLimit(1)
+                    .fixedSize(horizontal: true, vertical: false)
             }
 
             HStack(alignment: .top, spacing: 1) {
@@ -827,12 +878,13 @@ private struct TimeDisplayView: View {
                     .monospacedDigit()
                     .strikethrough(isCancelled, color: WidgetPalette.textStrikethrough)
                     .foregroundStyle(
-                        showStrikethrough
+                        highlightDelayed
                             ? WidgetPalette.textDelayHighlight
                             : (isCancelled ? WidgetPalette.textTertiary : WidgetPalette.textPrimary)
                     )
-                    .widgetAccentable(showStrikethrough)
+                    .widgetAccentable(highlightDelayed)
                     .lineLimit(1)
+                    .fixedSize(horizontal: true, vertical: false)
 
                 if dayOff > 0 {
                     Text("+\(dayOff)")
@@ -840,8 +892,10 @@ private struct TimeDisplayView: View {
                         .monospacedDigit()
                         .foregroundStyle(WidgetPalette.textNextDay)
                         .lineLimit(1)
+                        .fixedSize(horizontal: true, vertical: false)
                 }
             }
+            .fixedSize(horizontal: true, vertical: false)
 
             if showStrikethrough, alignment == .trailing {
                 Text(WidgetFormatter.hhmm(planned, in: timeZone))
@@ -850,8 +904,10 @@ private struct TimeDisplayView: View {
                     .strikethrough(true, color: WidgetPalette.textStrikethrough)
                     .foregroundStyle(WidgetPalette.textStrikethrough)
                     .lineLimit(1)
+                    .fixedSize(horizontal: true, vertical: false)
             }
         }
+        .fixedSize(horizontal: true, vertical: false)
     }
 }
 
@@ -874,35 +930,42 @@ private struct SmallTimeBlock: View {
         )
 
         if showDepStrike {
-            HStack(alignment: .firstTextBaseline, spacing: 4) {
+            HStack(alignment: .firstTextBaseline, spacing: 3) {
                 Text(WidgetFormatter.hhmm(depPlanned, in: flight.origin.timeZone))
-                    .font(.system(size: 11, weight: .medium))
+                    .font(.system(size: 10, weight: .medium))
                     .monospacedDigit()
                     .strikethrough(true, color: WidgetPalette.textStrikethrough)
                     .foregroundStyle(WidgetPalette.textStrikethrough)
                     .lineLimit(1)
+                    .fixedSize(horizontal: true, vertical: false)
 
                 Text(WidgetFormatter.hhmm(depBest, in: flight.origin.timeZone))
-                    .font(.system(size: 15, weight: .bold))
+                    .font(.system(size: 14, weight: .bold))
                     .monospacedDigit()
                     .foregroundStyle(WidgetPalette.textDelayHighlight)
                     .widgetAccentable()
                     .lineLimit(1)
+                    .fixedSize(horizontal: true, vertical: false)
 
                 Spacer(minLength: 2)
 
                 HStack(alignment: .top, spacing: 1) {
                     Text(WidgetFormatter.hhmm(arrBest, in: flight.destination.timeZone))
-                        .font(.system(size: 13, weight: .medium))
+                        .font(.system(size: 12.5, weight: .medium))
                         .monospacedDigit()
                         .foregroundStyle(WidgetPalette.textSecondary)
                         .lineLimit(1)
+                        .fixedSize(horizontal: true, vertical: false)
                     if arrDayOff > 0 {
                         Text("+\(arrDayOff)")
                             .font(.system(size: 8.5, weight: .bold))
+                            .monospacedDigit()
                             .foregroundStyle(WidgetPalette.textNextDay)
+                            .lineLimit(1)
+                            .fixedSize(horizontal: true, vertical: false)
                     }
                 }
+                .fixedSize(horizontal: true, vertical: false)
             }
         } else {
             HStack(alignment: .firstTextBaseline, spacing: 4) {
@@ -912,10 +975,12 @@ private struct SmallTimeBlock: View {
                     .strikethrough(isCancelled, color: WidgetPalette.textStrikethrough)
                     .foregroundStyle(isCancelled ? WidgetPalette.textTertiary : WidgetPalette.textPrimary)
                     .lineLimit(1)
+                    .fixedSize(horizontal: true, vertical: false)
 
                 Text("→")
                     .font(.system(size: 11, weight: .medium))
                     .foregroundStyle(WidgetPalette.textTertiary)
+                    .fixedSize(horizontal: true, vertical: false)
 
                 HStack(alignment: .top, spacing: 1) {
                     Text(WidgetFormatter.hhmm(arrBest, in: flight.destination.timeZone))
@@ -924,13 +989,17 @@ private struct SmallTimeBlock: View {
                         .strikethrough(isCancelled, color: WidgetPalette.textStrikethrough)
                         .foregroundStyle(isCancelled ? WidgetPalette.textTertiary : WidgetPalette.textPrimary)
                         .lineLimit(1)
+                        .fixedSize(horizontal: true, vertical: false)
                     if arrDayOff > 0 {
                         Text("+\(arrDayOff)")
                             .font(.system(size: 9, weight: .bold))
                             .monospacedDigit()
                             .foregroundStyle(WidgetPalette.textNextDay)
+                            .lineLimit(1)
+                            .fixedSize(horizontal: true, vertical: false)
                     }
                 }
+                .fixedSize(horizontal: true, vertical: false)
             }
         }
     }
@@ -987,12 +1056,14 @@ private struct SmallFooterLine: View {
         .font(.system(size: 10.5, weight: .medium))
         .foregroundStyle(WidgetPalette.textSecondary)
         .lineLimit(1)
+        .minimumScaleFactor(0.8)
     }
 }
 
 private struct CenterStatusMeta: View {
     let flight: Flight
     let now: Date
+    let isDelayed: Bool
     let showExtended: Bool
 
     var body: some View {
@@ -1017,6 +1088,18 @@ private struct CenterStatusMeta: View {
                 } else {
                     Text("即将降落")
                 }
+            } else if isDelayed {
+                // Delayed row already shows original + new departure time; omit check-in counters to prevent truncation
+                if let dep = flight.departure.best, dep > now {
+                    HStack(spacing: 3) {
+                        Text("距起飞")
+                        Text(dep, style: .relative)
+                            .monospacedDigit()
+                    }
+                } else if let gate = flight.boardingGate, !gate.isEmpty {
+                    Text("登机口 \(gate)")
+                        .foregroundStyle(WidgetPalette.textPrimary)
+                }
             } else {
                 HStack(spacing: 4) {
                     if let gate = flight.boardingGate, !gate.isEmpty {
@@ -1040,7 +1123,7 @@ private struct CenterStatusMeta: View {
         .font(.system(size: showExtended ? 11.5 : 11, weight: .medium))
         .foregroundStyle(WidgetPalette.textSecondary)
         .lineLimit(1)
-        .minimumScaleFactor(0.85)
+        .minimumScaleFactor(0.8)
     }
 }
 
@@ -1107,8 +1190,10 @@ private struct CompactFlightRow: View {
                         .strikethrough(isCancelled, color: WidgetPalette.statusForeground(for: .cancelled))
                         .foregroundStyle(WidgetPalette.textPrimary)
                         .lineLimit(1)
+                        .fixedSize(horizontal: true, vertical: false)
 
                     CategoryCapsule(category: visual.category, isFullColor: isFullColor, compact: true)
+                        .fixedSize(horizontal: true, vertical: false)
                 }
 
                 HStack(spacing: 4) {
@@ -1124,6 +1209,7 @@ private struct CompactFlightRow: View {
                         .foregroundStyle(isFullColor ? statusColor : WidgetPalette.textSecondary)
                 }
                 .lineLimit(1)
+                .minimumScaleFactor(0.85)
             }
 
             Spacer(minLength: 4)
@@ -1142,13 +1228,17 @@ private struct CompactFlightRow: View {
                         )
                         .widgetAccentable(isDelayed)
                         .lineLimit(1)
+                        .fixedSize(horizontal: true, vertical: false)
 
                     if depDayOff > 0 {
                         Text("+\(depDayOff)")
                             .font(.system(size: 8.5, weight: .bold))
                             .foregroundStyle(WidgetPalette.textNextDay)
+                            .lineLimit(1)
+                            .fixedSize(horizontal: true, vertical: false)
                     }
                 }
+                .fixedSize(horizontal: true, vertical: false)
 
                 if isDelayed, let delayMins, delayMins > 0 {
                     Text("晚 \(delayMins) 分")
@@ -1245,6 +1335,7 @@ private struct DetailTile: View {
                 .monospacedDigit()
                 .foregroundStyle(WidgetPalette.textPrimary)
                 .lineLimit(1)
+                .minimumScaleFactor(0.8)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .padding(.horizontal, 10)

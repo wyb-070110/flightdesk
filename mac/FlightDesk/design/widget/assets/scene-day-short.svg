@@ -2,9 +2,9 @@
   <defs>
     <linearGradient id="sky" x1="0" y1="0" x2="0" y2="1">
       <stop offset="0%" stop-color="#115394"/>
-      <stop offset="42%" stop-color="#2782BE"/>
-      <stop offset="76%" stop-color="#6BBCE0"/>
-      <stop offset="100%" stop-color="#BBE6F7"/>
+      <stop offset="42%" stop-color="#257BB4"/>
+      <stop offset="76%" stop-color="#457A91"/>
+      <stop offset="100%" stop-color="#5D727B"/>
     </linearGradient>
     <radialGradient id="sunHalo" cx="0.58" cy="0.34" r="0.42">
       <stop offset="0%" stop-color="#FFFFFF" stop-opacity="0.55"/>
@@ -34,14 +34,14 @@
   <rect x="0" y="0" width="360" height="170" fill="url(#sunHalo)"/>
 
   <!-- High sunlit cumulus clouds (center-safe + full width) -->
-  <g fill="#FFFFFF" opacity="0.82">
+  <g fill="#FFFFFF" opacity="0.3">
     <path d="M112,92 C116,80 132,76 142,83 C149,73 168,74 176,84 C185,80 198,85 201,94 L106,94 Z"/>
     <path d="M214,82 C220,72 234,70 244,76 C252,71 266,74 271,84 L208,84 Z"/>
     <path d="M18,86 C26,76 42,76 50,82 C58,77 72,80 78,88 L12,88 Z"/>
     <path d="M292,94 C299,85 314,84 322,90 C330,86 344,89 349,96 L286,96 Z"/>
   </g>
   <!-- Cloud underside depth -->
-  <g fill="#CFEAFA" opacity="0.58">
+  <g fill="#CFEAFA" opacity="0.3">
     <path d="M84,114 C94,104 114,103 126,110 C138,104 158,106 168,116 L76,116 Z"/>
     <path d="M196,112 C208,102 228,102 240,109 C252,104 270,107 278,116 L190,116 Z"/>
   </g>

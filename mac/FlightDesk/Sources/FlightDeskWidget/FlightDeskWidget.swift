@@ -111,7 +111,20 @@ struct WidgetRoot: View {
             }
         }
         .environment(\.colorScheme, .dark)
+        .modifier(SceneTextShadow())
         .widgetURL(URL(string: "flightdesk://open"))
+    }
+}
+
+/// 压在配图上的文字统一加一层轻阴影，保证在亮天空和云上也清楚；tinted / 单色模式下没有背景图，不加
+struct SceneTextShadow: ViewModifier {
+    @Environment(\.widgetRenderingMode) private var mode
+    func body(content: Content) -> some View {
+        if mode == .fullColor {
+            content.shadow(color: .black.opacity(0.45), radius: 3, y: 1)
+        } else {
+            content
+        }
     }
 }
 // MARK: - 预览数据（小组件库里展示用）

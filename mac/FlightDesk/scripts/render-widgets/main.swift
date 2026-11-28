@@ -19,7 +19,7 @@ func scenarios(now: Date) -> [(String, WatchedFlight)] {
     }
     // 1 国内 白天 准点
     var a = base("MU5101", "东方航空", "SHA", "上海", "PEK", "北京")
-    let depA = max(cn(13, 30), m(90)); a.departure = FlightTimes(planned: depA)
+    let depA = cn(13, 30).addingTimeInterval(86400); a.departure = FlightTimes(planned: depA)
     a.arrival = FlightTimes(planned: depA.addingTimeInterval(135 * 60)); a.checkInCounters = "H01-H12"; a.boardingGate = "C12"
     // 2 洲际 夜间 延误 35 分
     var b = base("NZ288", "新西兰航空", "PVG", "上海", "AKL", "奥克兰")
@@ -41,7 +41,11 @@ func scenarios(now: Date) -> [(String, WatchedFlight)] {
     var e = base("JL876", "日本航空", "PVG", "上海", "NRT", "东京")
     let depE = cn(7, 10).addingTimeInterval(86400); e.departure = FlightTimes(planned: depE)
     e.arrival = FlightTimes(planned: depE.addingTimeInterval(170 * 60)); e.phase = .cancelled
-    return [("国内·白天·计划", a), ("洲际·夜间·延误", b), ("地区·飞行中", c), ("已到达·转盘", d), ("国际·清晨·取消", e)]
+    // 6 洲际 白天 登机
+    var g = base("CA937", "中国国航", "PEK", "北京", "LHR", "伦敦")
+    let depG = cn(12, 20).addingTimeInterval(86400); g.departure = FlightTimes(planned: depG)
+    g.arrival = FlightTimes(planned: depG.addingTimeInterval(700 * 60)); g.phase = .boarding; g.boardingGate = "E18"; g.checkInCounters = "F01-F12"
+    return [("国内·白天·计划", a), ("洲际·白天·登机", g), ("洲际·夜间·延误", b), ("地区·飞行中", c), ("已到达·转盘", d), ("国际·清晨·取消", e)]
         .map { ($0.0, WatchedFlight(flight: $0.1)) }
 }
 
@@ -49,11 +53,12 @@ func scenarios(now: Date) -> [(String, WatchedFlight)] {
 func card<V: View>(_ v: V, entry: FlightEntry, w: CGFloat, h: CGFloat) -> some View {
     ZStack {
         SceneBackground(entry: entry)
-        v.padding(16)
+        v.padding(16).modifier(SceneTextShadow())
     }
     .frame(width: w, height: h)
     .clipShape(RoundedRectangle(cornerRadius: 22, style: .continuous))
     .environment(\.colorScheme, .dark)
+    .environment(\.locale, Locale(identifier: "zh_CN"))
 }
 
 @MainActor

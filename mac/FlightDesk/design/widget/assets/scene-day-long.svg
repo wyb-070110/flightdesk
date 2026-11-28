@@ -3,8 +3,8 @@
     <linearGradient id="stratSky" x1="0" y1="0" x2="0" y2="1">
       <stop offset="0%" stop-color="#0B3B78"/>
       <stop offset="40%" stop-color="#1B6EB5"/>
-      <stop offset="78%" stop-color="#58B4E3"/>
-      <stop offset="100%" stop-color="#BCE8FA"/>
+      <stop offset="78%" stop-color="#397493"/>
+      <stop offset="100%" stop-color="#5D737C"/>
     </linearGradient>
     <radialGradient id="highSun" cx="0.52" cy="0.58" r="0.52">
       <stop offset="0%" stop-color="#FFFFFF" stop-opacity="0.62"/>
