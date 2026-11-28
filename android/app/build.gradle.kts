@@ -25,7 +25,10 @@ android {
 
     buildTypes {
         release {
-            isMinifyEnabled = false
+            // 开启 R8 压缩：没压缩时 49MB（主要是没用到的图标库），压缩后小得多、启动更快
+            isMinifyEnabled = true
+            isShrinkResources = true
+            proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
             // 自用：release 也用 debug 签名，方便直接安装
             signingConfig = signingConfigs.getByName("debug")
         }
