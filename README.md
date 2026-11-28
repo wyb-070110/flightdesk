@@ -29,7 +29,7 @@
 
 ## 状态
 - Mac app、云端、Gmail 导入：可用
-- 桌面小组件（`Sources/FlightDeskWidget`）：开发中，目前 `build-app.sh` 的小组件步骤编译不过；主 app 用 `swift build -c release` 单独编译不受影响
+- 桌面小组件（`Sources/FlightDeskWidget`，小/中/大三种尺寸）：可用，视觉设计还在调整
 - 安卓版：计划中
 
 ## 测试

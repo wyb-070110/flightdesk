@@ -114,3 +114,20 @@ struct WidgetRoot: View {
         .widgetURL(URL(string: "flightdesk://open"))
     }
 }
+// MARK: - 预览数据（小组件库里展示用）
+
+enum PreviewData {
+    static var snapshot: WidgetSnapshot {
+        let now = Date()
+        var f = Flight(
+            flightNo: "MU5101", date: "", airline: "东方航空", aircraftType: "A350", registration: nil,
+            origin: AirportRef(code: "SHA", name: "上海虹桥", city: "上海", terminal: "T2"),
+            destination: AirportRef(code: "PEK", name: "北京首都", city: "北京", terminal: "T2"),
+            departure: FlightTimes(planned: now.addingTimeInterval(5400), estimated: now.addingTimeInterval(6000), actual: nil),
+            arrival: FlightTimes(planned: now.addingTimeInterval(13500), estimated: now.addingTimeInterval(14100), actual: nil),
+            phase: .delayed, isDemo: true)
+        f.checkInCounters = "H01-H12"
+        f.boardingGate = "C12"
+        return WidgetSnapshot(generatedAt: now, isDemo: true, flights: [WatchedFlight(flight: f)])
+    }
+}
