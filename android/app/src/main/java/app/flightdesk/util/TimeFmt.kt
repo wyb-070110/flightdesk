@@ -59,9 +59,12 @@ object TimeFmt {
     /** "1 小时 17 分钟"、"59 分钟"、"30 秒" */
     fun span(d: Duration): String {
         val total = d.seconds.coerceAtLeast(0)
+        val days = total / 86400
         val h = total / 3600
         val m = (total % 3600) / 60
         return when {
+            // 超过 2 天就按天说，"1113 小时"没人看得懂
+            days >= 2 -> "$days 天 ${(total % 86400) / 3600} 小时"
             h > 0 -> "$h 小时 $m 分钟"
             m > 0 -> "$m 分钟"
             else -> "${total} 秒"
