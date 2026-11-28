@@ -41,3 +41,11 @@ export function landingSummary(f: Flight, next?: Flight): { title: string; body:
   }
   return { title: `${f.flightNo} 已落地${arr ? " " + hm(arr, tz) : ""}`, body: lines.join("\n") };
 }
+
+/** 起飞前 2 小时到起飞后 1 小时（延误还没飞）之间、还没起飞的航班：手机该显示常驻通知了 */
+export function shouldPin(f: Flight, now: number): boolean {
+  if (f.phase === "departed" || f.phase === "arrived" || f.phase === "cancelled") return false;
+  const dep = Date.parse(best(f.departure) ?? "");
+  if (!Number.isFinite(dep)) return false;
+  return dep - now <= 2 * 3600_000 && now - dep < 3600_000;
+}

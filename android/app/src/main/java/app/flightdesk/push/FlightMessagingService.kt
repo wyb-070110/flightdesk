@@ -32,7 +32,8 @@ class FlightMessagingService : FirebaseMessagingService() {
         val type = d["type"].orEmpty()
 
         // 先弹通知，再做网络同步：同步失败也不影响用户看到变化
-        Notifications.show(applicationContext, title, body, d["flightId"], mail = type == "mail")
+        // "pin"：云端在起飞前 2 小时发的信号，只用来显示常驻通知，不另弹一条
+        if (type != "pin") Notifications.show(applicationContext, title, body, d["flightId"], mail = type == "mail")
 
         // onMessageReceived 跑在后台线程，高优先级消息大约有 20 秒处理时间
         FlightRepo.init(applicationContext)
@@ -40,6 +41,7 @@ class FlightMessagingService : FirebaseMessagingService() {
             withTimeoutOrNull(15_000) {
                 runCatching { FlightRepo.sync() }.onFailure { Log.w(TAG, "同步失败", it) }
                 runCatching { FlightWidget.refreshAll(applicationContext) }.onFailure { Log.w(TAG, "刷新小组件失败", it) }
+                PinnedFlight.update(applicationContext, FlightRepo.watched.value)
             }
         }
     }

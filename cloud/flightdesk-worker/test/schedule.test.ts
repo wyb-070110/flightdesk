@@ -40,3 +40,12 @@ test("FCM 消息保留 24 小时，同航班只留最新", () => {
   assert.equal(m.message.android.collapse_key, "MU5104-2026-11-29-PEK");
   assert.equal((buildMessage("tok", { title: "t", body: "b" }) as any).message.android.collapse_key, undefined);
 });
+
+import { shouldPin } from "../src/schedule.ts";
+test("起飞前 2 小时开始常驻，起飞后收起", () => {
+  assert.equal(shouldPin(base({ departure: { planned: at(3) } }), now), false);
+  assert.equal(shouldPin(base({ departure: { planned: at(1.9) } }), now), true);
+  assert.equal(shouldPin(base({ departure: { planned: at(-0.5) }, phase: "delayed" }), now), true);   // 延误还没飞
+  assert.equal(shouldPin(base({ departure: { planned: at(1) }, phase: "departed" }), now), false);
+  assert.equal(shouldPin(base({ departure: { planned: at(-2) } }), now), false);
+});

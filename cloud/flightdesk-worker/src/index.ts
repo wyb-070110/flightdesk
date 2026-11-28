@@ -10,7 +10,7 @@ import { parseServiceAccount, accessToken, sendToDevice, type FcmMessage } from 
 import { airportPlace, fetchForecast, type Place } from "./weather";
 import { resolvePlace } from "./places";
 import { brandRoute } from "./brands";
-import { pollInterval, landingSummary } from "./schedule";
+import { pollInterval, landingSummary, shouldPin } from "./schedule";
 
 type D1Database = any;
 
@@ -279,6 +279,14 @@ export async function runCron(env: Env): Promise<{ checked: number; refreshed: n
   const errors: string[] = [];
   for (const row of results ?? []) {
     const f: Flight = JSON.parse(row.data);
+    // 起飞前 2 小时：给安卓发一次 "pin" 信号，手机显示常驻通知（值机柜台 / 入口 / 登机口 / 倒计时），不花飞常准额度
+    if (shouldPin(f, now)) {
+      const key = `pin:${f.id ?? row.id}`;
+      if (!(await env.DB.prepare("SELECT 1 FROM meta WHERE k = ?").bind(key).first())) {
+        await pushFcm(env, { title: `${f.flightNo} 起飞前 2 小时`, body: "", data: { type: "pin", flightId: f.id ?? row.id } });
+        await setMeta(env, key, String(now));
+      }
+    }
     const interval = pollInterval(f, minutes, now);
     if (interval === undefined || now - (row.last_polled ?? 0) < interval * 1000 - 30_000) continue;
     if (!env.VARIFLIGHT_KEY) break;
@@ -293,6 +301,7 @@ export async function runCron(env: Env): Promise<{ checked: number; refreshed: n
   // 清理：到达/取消超过 7 天的航班、60 天前的邮件回执
   await env.DB.prepare("DELETE FROM flights WHERE date < ?").bind(shanghaiDate(now - 7 * 86400_000)).run();
   await env.DB.prepare("DELETE FROM mail_seen WHERE at < ?").bind(now - 60 * 86400_000).run();
+  await env.DB.prepare("DELETE FROM meta WHERE k LIKE 'pin:%' AND CAST(v AS INTEGER) < ?").bind(now - 3 * 86400_000).run();
   await setMeta(env, "lastCron", JSON.stringify({ at: iso(now), checked: results?.length ?? 0, refreshed, errors }));
   return { checked: results?.length ?? 0, refreshed, errors };
 }

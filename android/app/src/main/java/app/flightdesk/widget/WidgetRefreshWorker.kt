@@ -20,6 +20,8 @@ class WidgetRefreshWorker(context: Context, params: WorkerParameters) : Coroutin
         FlightRepo.init(applicationContext)
         FlightRepo.sync()
         FlightWidget.refreshAll(applicationContext)
+        // 没网同步失败时也按本地缓存检查一次常驻通知（到点出现 / 起飞后收起）
+        app.flightdesk.push.PinnedFlight.update(applicationContext, FlightRepo.watched.value)
         return Result.success()
     }
 

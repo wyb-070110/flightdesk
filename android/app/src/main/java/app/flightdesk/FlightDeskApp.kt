@@ -14,7 +14,10 @@ class FlightDeskApp : Application() {
         // FCM 推送：云端配置好后自动注册设备；没有 google-services.json 时自动跳过
         app.flightdesk.push.PushSetup.start(this)
         // 数据一变就刷新桌面小组件；另有每 15 分钟的后台同步（只读云端）
-        FlightRepo.onDataChanged = { FlightWidget.refreshAll(it) }
+        FlightRepo.onDataChanged = {
+            FlightWidget.refreshAll(it)
+            app.flightdesk.push.PinnedFlight.update(it, FlightRepo.watched.value)   // 起飞前 2 小时常驻通知
+        }
         WidgetRefreshWorker.schedule(this)
         // osmdroid：瓦片缓存放在 app 私有目录，按 OSM 规定带上 User-Agent
         Configuration.getInstance().apply {
