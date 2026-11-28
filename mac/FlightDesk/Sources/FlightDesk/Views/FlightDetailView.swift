@@ -432,12 +432,20 @@ struct FlightDetailView: View {
     // MARK: - 起降两地天气（出行当日 + 次日）
 
     private func weatherCard(_ flight: Flight) -> some View {
-        CardSurface {
+        let depDay = flight.departure.planned ?? flight.departure.best ?? Date()
+        let arrDay = flight.arrival.planned ?? flight.arrival.best ?? Date()
+        let depDays = weatherByAirport[flight.origin.code]
+        let arrDays = weatherByAirport[flight.destination.code]
+        let depInRange = depDays.flatMap { Self.forecast(for: depDay, tz: flight.origin.timeZone, in: $0) } != nil
+        let arrInRange = arrDays.flatMap { Self.forecast(for: arrDay, tz: flight.destination.timeZone, in: $0) } != nil
+        let isFallbackToday = (depDays != nil && !depInRange) || (arrDays != nil && !arrInRange)
+
+        return CardSurface {
             VStack(alignment: .leading, spacing: 12) {
                 HStack {
                     Label("天气", systemImage: "cloud.sun")
                         .font(.headline)
-                    Text("出行当日与次日 · 当地日期")
+                    Text(isFallbackToday ? "距出行较远 · 暂显示当地今日天气" : "出行当日与次日 · 当地日期")
                         .font(.caption)
                         .foregroundStyle(.secondary)
                     Spacer()
@@ -453,11 +461,9 @@ struct FlightDetailView: View {
                 }
 
                 HStack(alignment: .top, spacing: 14) {
-                    weatherColumn(title: "出发", airport: flight.origin,
-                                  day: flight.departure.planned ?? flight.departure.best)
+                    weatherColumn(title: "出发", airport: flight.origin, day: depDay)
                     Divider()
-                    weatherColumn(title: "到达", airport: flight.destination,
-                                  day: flight.arrival.planned ?? flight.arrival.best)
+                    weatherColumn(title: "到达", airport: flight.destination, day: arrDay)
                 }
             }
         }
@@ -468,15 +474,48 @@ struct FlightDetailView: View {
         let travelDay = day ?? Date()
         let nextDay = travelDay.addingTimeInterval(86400)
         let days = weatherByAirport[airport.code]
+        let hasTravelForecast = days.flatMap { Self.forecast(for: travelDay, tz: tz, in: $0) } != nil
+
         return VStack(alignment: .leading, spacing: 8) {
             Text("\(title) · \(airport.displayName) \(airport.code)")
                 .font(.subheadline.weight(.semibold))
             HStack(spacing: 8) {
-                weatherTile(label: "当日", date: travelDay, tz: tz, days: days)
-                weatherTile(label: "次日", date: nextDay, tz: tz, days: days)
+                if hasTravelForecast || days == nil || days?.isEmpty == true {
+                    weatherTile(label: "当日", date: travelDay, tz: tz, days: days)
+                    weatherTile(label: "次日", date: nextDay, tz: tz, days: days)
+                } else if let days {
+                    // 出行日超出预报范围时，自动回退显示当地今日与明日天气
+                    weatherFallbackTile(label: "今日", day: days.first)
+                    if days.count > 1 {
+                        weatherFallbackTile(label: "明日", day: days[1])
+                    }
+                }
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
+    }
+
+    private func weatherFallbackTile(label: String, day: WeatherDay?) -> some View {
+        VStack(alignment: .leading, spacing: 4) {
+            Text(day.map { "\(label) \($0.date.suffix(5))" } ?? label)
+                .font(.caption.monospacedDigit())
+                .foregroundStyle(.secondary)
+            if let day {
+                Text(day.summary)
+                    .font(.subheadline.weight(.medium))
+                    .lineLimit(1)
+                Text(temperatureRange(day))
+                    .font(.caption.monospacedDigit())
+                    .foregroundStyle(.secondary)
+            } else {
+                Text("--")
+                    .font(.subheadline)
+                    .foregroundStyle(.secondary)
+            }
+        }
+        .padding(10)
+        .frame(maxWidth: .infinity, minHeight: 72, alignment: .topLeading)
+        .background(RoundedRectangle(cornerRadius: 8, style: .continuous).fill(Color.secondary.opacity(0.08)))
     }
 
     private func weatherTile(label: String, date: Date, tz: TimeZone, days: [WeatherDay]?) -> some View {
