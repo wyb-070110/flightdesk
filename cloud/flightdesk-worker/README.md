@@ -7,7 +7,7 @@
 - 存关注列表、轨迹、邮件待确认（D1 数据库 `flightdesk`）
 - 每 5 分钟定时任务：按距起飞时间决定要不要查飞常准
   （>24h 每 6 小时；4–24h 每小时；4h 内和飞行中每 `POLL_MINUTES` 分钟；到达后 1 小时内继续等行李转盘）
-- 状态 / 登机口 / 值机柜台 / 行李转盘 / 预计时间 / 前序航班有变化 → 推 ntfy 到手机
+- 状态 / 登机口 / 值机柜台 / 行李转盘 / 预计时间 / 前序航班有变化 → 推 ntfy 到手机，同时通过 FCM 推到 FlightDesk 安卓 app（配置了的话）
 - 每天调用飞常准不超过 `DAILY_CALL_LIMIT` 次（按北京时间算天）
 - Mac / 安卓 / Gmail 脚本都通过 `/api/*` 读写（`Authorization: Bearer <口令>`）
 
@@ -54,7 +54,22 @@ npx wrangler d1 execute flightdesk --remote --command "SELECT id, last_error FRO
 | GET | /api/weather?airport= | 未来 3 天天气（每天缓存） |
 | GET/POST | /api/mail | 邮件待确认列表 / Gmail 脚本提交 |
 | POST | /api/mail/:id/accept 或 /ignore | 关注或忽略 |
-| POST | /api/test-push | 测试推送 |
+| POST | /api/test-push | 测试推送（ntfy + FCM） |
+| GET | /api/devices | 已注册的安卓设备（token 只显示首尾） |
+| POST | /api/devices | `{token, name?, platform?}` 安卓 app 注册 FCM token |
+| DELETE | /api/devices/:token | 注销设备 |
+
+## 安卓推送（FCM，可选）
+1. 在 Firebase 控制台建项目，添加安卓应用（包名 `app.flightdesk`），`google-services.json` 放到 `android/app/`（已在 .gitignore 里，不要提交）
+2. 项目设置 → 服务账号 → 生成新的私钥，下载的 JSON 只存进 Cloudflare 机密，然后删掉本地文件：
+   ```bash
+   npx wrangler secret put FCM_SERVICE_ACCOUNT < 下载的服务账号.json
+   ```
+3. 第一次启用要给数据库加 `devices` 表：`npx wrangler d1 execute flightdesk --remote --file=schema.sql`（只会建缺的表）
+4. `npx wrangler deploy`，打开安卓 app 后它会自动注册；`GET /api/status` 里 `fcmEnabled: true`、`devices` ≥ 1 就通了
+
+FCM 发的是高优先级纯 data 消息，由安卓 app 自己弹通知并刷新桌面小组件。按 Google 的规则，高优先级消息必须带来用户可见的通知，否则会被降级，所以只在航班有变化时才发。
 
 ## 本地开发
 `.dev.vars` 里放测试用的 `API_TOKEN` / `VARIFLIGHT_KEY` / `VARIFLIGHT_URL`，然后 `npm run dev`。
+测试：`npm test`（FCM 签名、消息格式、失效 token 处理，不联网）。

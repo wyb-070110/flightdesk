@@ -6,6 +6,7 @@ import {
   VariFlight, VariFlightError, flightId, iso, best, delayMinutes, hm,
   type Flight, type TrackPoint, type WeatherDay, type Phase,
 } from "./variflight";
+import { parseServiceAccount, accessToken, sendToDevice, type FcmMessage } from "./fcm";
 
 type D1Database = any;
 
@@ -16,7 +17,8 @@ export interface Env {
   VARIFLIGHT_URL?: string;
   NTFY_SERVER?: string;
   NTFY_TOPIC?: string;
-  POLL_MINUTES?: string;      // 起飞前 4 小时内及飞行中的刷新间隔
+  FCM_SERVICE_ACCOUNT?: string; // Firebase 服务账号 JSON（wrangler secret），配置后同时推送到安卓 app
+  POLL_MINUTES?: string;     // 起飞前 4 小时内及飞行中的刷新间隔
   DAILY_CALL_LIMIT?: string;  // 每天最多调用飞常准几次（按北京时间算天）
 }
 
@@ -96,7 +98,15 @@ async function route(req: Request, env: Env): Promise<Response> {
       }
       break;
     case "test-push":
-      return json({ sent: await push(env, "FlightDesk 测试推送", "云端推送已经配置好了 ✈️") });
+      return json({ sent: await push(env, "FlightDesk 测试推送", "云端推送已经配置好了 ✈️"), channels: await lastPushChannels(env) });
+    case "devices":
+      if (m === "GET" && seg.length === 1) return json({ devices: await listDevices(env) });
+      if (m === "POST" && seg.length === 1) return json(await registerDevice(env, await body()), 201);
+      if (m === "DELETE" && seg.length === 2) {
+        await env.DB.prepare("DELETE FROM devices WHERE token = ?").bind(seg[1]).run();
+        return json({ ok: true });
+      }
+      break;
   }
   throw new HttpError(404, "not found");
 }
@@ -176,7 +186,7 @@ async function refresh(env: Env, row: any): Promise<Watched> {
     }
     await env.DB.prepare("UPDATE flights SET data = ?, track = ?, last_polled = ?, last_error = NULL WHERE id = ?")
       .bind(JSON.stringify(fresh), JSON.stringify(track.slice(-500)), Date.now(), old.id).run();
-    for (const c of diff(old, fresh)) await push(env, c.title, c.body);
+    for (const c of diff(old, fresh)) await push(env, c.title, c.body, 4, { type: "flight", flightId: old.id });
     return { flight: fresh, track, addedAt: row.added_at };
   } catch (e: any) {
     await env.DB.prepare("UPDATE flights SET last_polled = ?, last_error = ? WHERE id = ?")
@@ -283,7 +293,7 @@ async function receiveMail(env: Env, flights: any[]): Promise<{ added: number }>
     if (r.meta?.changes) {
       added++;
       const route = mf.dep && mf.arr ? ` ${mf.dep}→${mf.arr}` : "";
-      await push(env, `邮件里发现航班 ${flightNo}`, `${date}${route}\n在 FlightDesk 里确认关注`, 3);
+      await push(env, `邮件里发现航班 ${flightNo}`, `${date}${route}\n在 FlightDesk 里确认关注`, 3, { type: "mail", mailId: id });
     }
   }
   return { added };
@@ -338,7 +348,10 @@ async function status(env: Env) {
   const n = await env.DB.prepare("SELECT COUNT(*) AS n FROM flights").first();
   return {
     hasVariFlightKey: !!env.VARIFLIGHT_KEY,
-    pushEnabled: !!env.NTFY_TOPIC,
+    pushEnabled: !!env.NTFY_TOPIC || !!parseServiceAccount(env.FCM_SERVICE_ACCOUNT),
+    ntfyEnabled: !!env.NTFY_TOPIC,
+    fcmEnabled: !!parseServiceAccount(env.FCM_SERVICE_ACCOUNT),
+    devices: Number((await env.DB.prepare("SELECT COUNT(*) AS n FROM devices").first().catch(() => null))?.n ?? 0),
     callsToday: Number(calls?.v ?? 0),
     dailyCallLimit: Number(env.DAILY_CALL_LIMIT ?? 150),
     pollMinutes: Number(env.POLL_MINUTES ?? 10),
@@ -347,7 +360,18 @@ async function status(env: Env) {
   };
 }
 
-async function push(env: Env, title: string, message: string, priority = 4): Promise<boolean> {
+/** 推送：ntfy 和 FCM（安卓 app）两条通道并行，任意一条成功就算发出 */
+async function push(env: Env, title: string, message: string, priority = 4,
+                    data: FcmMessage["data"] = {}): Promise<boolean> {
+  const [ntfy, fcm] = await Promise.all([
+    pushNtfy(env, title, message, priority),
+    pushFcm(env, { title, body: message, data }),
+  ]);
+  await setMeta(env, "lastPush", JSON.stringify({ at: iso(Date.now()), ntfy, fcm })).catch(() => {});
+  return ntfy || fcm > 0;
+}
+
+async function pushNtfy(env: Env, title: string, message: string, priority: number): Promise<boolean> {
   if (!env.NTFY_TOPIC) return false;
   const r = await fetch(env.NTFY_SERVER || "https://ntfy.sh", {
     method: "POST",
@@ -355,6 +379,65 @@ async function push(env: Env, title: string, message: string, priority = 4): Pro
     body: JSON.stringify({ topic: env.NTFY_TOPIC, title, message, priority, tags: ["airplane"] }),
   }).catch(() => undefined);
   return !!r?.ok;
+}
+
+/** 发给所有已注册的安卓设备，返回成功的设备数；失效的 token 自动删除 */
+async function pushFcm(env: Env, msg: FcmMessage): Promise<number> {
+  const sa = parseServiceAccount(env.FCM_SERVICE_ACCOUNT);
+  if (!sa) return 0;
+  const { results } = await env.DB.prepare("SELECT token FROM devices").all().catch(() => ({ results: [] }));
+  if (!results?.length) return 0;
+  let bearer: string;
+  try {
+    bearer = await accessToken(sa, {
+      get: async () => {
+        const r = await env.DB.prepare("SELECT v FROM meta WHERE k = 'fcmAccessToken'").first();
+        return r ? JSON.parse(r.v) : undefined;
+      },
+      set: v => setMeta(env, "fcmAccessToken", JSON.stringify(v)),
+    });
+  } catch (e: any) {
+    await setMeta(env, "fcmError", JSON.stringify({ at: iso(Date.now()), error: String(e?.message ?? e) }));
+    return 0;
+  }
+  let ok = 0;
+  for (const r of results) {
+    const res = await sendToDevice(sa, bearer, r.token, msg);
+    if (res === "ok") ok++;
+    if (res === "unregistered") await env.DB.prepare("DELETE FROM devices WHERE token = ?").bind(r.token).run();
+  }
+  return ok;
+}
+
+async function lastPushChannels(env: Env) {
+  const r = await env.DB.prepare("SELECT v FROM meta WHERE k = 'lastPush'").first();
+  return r ? JSON.parse(r.v) : null;
+}
+
+// ───────────────────────── 安卓设备（FCM token） ─────────────────────────
+
+async function registerDevice(env: Env, b: any): Promise<{ ok: true; devices: number }> {
+  const token = String(b?.token ?? "");
+  if (token.length < 20 || token.length > 4096 || /\s/.test(token)) throw new HttpError(400, "token 格式不对");
+  const name = String(b?.name ?? "").slice(0, 80);
+  const platform = String(b?.platform ?? "android").slice(0, 20);
+  const now = Date.now();
+  await env.DB.prepare(
+    `INSERT INTO devices (token, platform, name, created_at, last_seen) VALUES (?, ?, ?, ?, ?)
+     ON CONFLICT(token) DO UPDATE SET name = excluded.name, last_seen = excluded.last_seen`,
+  ).bind(token, platform, name, now, now).run();
+  // 同一台设备换了 token（重装、清数据）时，旧 token 会在下次推送时被 FCM 判定失效并删除
+  const n = await env.DB.prepare("SELECT COUNT(*) AS n FROM devices").first();
+  return { ok: true, devices: Number(n?.n ?? 0) };
+}
+
+async function listDevices(env: Env) {
+  const { results } = await env.DB.prepare("SELECT token, platform, name, created_at, last_seen FROM devices ORDER BY last_seen DESC").all();
+  // token 只显示首尾，避免在日志 / 截图里泄露完整值
+  return (results ?? []).map((r: any) => ({
+    token: `${String(r.token).slice(0, 8)}…${String(r.token).slice(-6)}`,
+    platform: r.platform, name: r.name, createdAt: iso(r.created_at), lastSeen: iso(r.last_seen),
+  }));
 }
 
 async function setMeta(env: Env, k: string, v: string) {

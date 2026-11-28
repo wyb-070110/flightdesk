@@ -16,3 +16,12 @@ CREATE TABLE IF NOT EXISTS mail_pending (id TEXT PRIMARY KEY, data TEXT NOT NULL
 CREATE TABLE IF NOT EXISTS mail_seen    (id TEXT PRIMARY KEY, at INTEGER NOT NULL);
 CREATE TABLE IF NOT EXISTS weather_cache (key TEXT PRIMARY KEY, data TEXT NOT NULL, at INTEGER NOT NULL);
 CREATE TABLE IF NOT EXISTS meta (k TEXT PRIMARY KEY, v TEXT NOT NULL);
+
+-- 安卓设备的 FCM token（安卓 app 启动和 token 变化时 POST /api/devices 注册）
+CREATE TABLE IF NOT EXISTS devices (
+  token      TEXT PRIMARY KEY,
+  platform   TEXT NOT NULL DEFAULT 'android',
+  name       TEXT,
+  created_at INTEGER NOT NULL,
+  last_seen  INTEGER NOT NULL
+);
