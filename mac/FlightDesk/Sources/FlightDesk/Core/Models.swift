@@ -1,4 +1,5 @@
 import Foundation
+import CoreLocation
 
 // MARK: - 航班状态
 
@@ -71,6 +72,14 @@ struct AirportRef: Codable, Hashable, Sendable {
     var terminal: String?     // 航站楼，如 T2
     /// 机场所在时区（用于显示当地时间），未知时为 nil
     var timeZoneID: String?
+    /// 数据源给的机场坐标（内置机场表里没有的机场也能画地图）
+    var latitude: Double?
+    var longitude: Double?
+
+    var coordinate: CLLocationCoordinate2D? {
+        if let latitude, let longitude { return CLLocationCoordinate2D(latitude: latitude, longitude: longitude) }
+        return AirportDB.coordinate(for: code)
+    }
 
     var timeZone: TimeZone {
         if let id = timeZoneID, let tz = TimeZone(identifier: id) { return tz }
@@ -130,6 +139,7 @@ struct Flight: Codable, Hashable, Identifiable, Sendable {
     var lastUpdated: Date = Date()
     var isDemo: Bool = false        // 是否为演示数据
     var raw: [String: String] = [:] // 数据源原始字段，调试用
+    var extra: FlightExtra? = nil   // 附加信息（登机时间、机位、天气、电话等）
 
     var departureDelayMinutes: Int? { departure.delayMinutes }
     var arrivalDelayMinutes: Int? { arrival.delayMinutes }
@@ -154,6 +164,47 @@ struct WatchedFlight: Codable, Hashable, Identifiable, Sendable {
 }
 
 // MARK: - 机场天气（未来 3 天）
+
+// MARK: - 附加信息（字段来自飞常准真实返回，2026-11-28 实测；都可能为空）
+
+struct AirportWeather: Codable, Hashable, Sendable {
+    var summary: String
+    var tempHigh: String?
+    var tempLow: String?
+
+    var text: String {
+        var t = summary
+        if let h = tempHigh, let l = tempLow { t += " \(l)~\(h)°C" }
+        return t
+    }
+}
+
+struct FlightExtra: Codable, Hashable, Sendable {
+    var aircraftName: String?       // Airbus A321-251N neo
+    var aircraftAgeYears: Double?   // 机龄（年）
+    var distanceKm: Double?
+    var durationMinutes: Double?
+    var checkInClose: Date?         // 值机截止
+    var boardingStart: Date?        // 预计开始登机
+    var boardingEnd: Date?          // 预计登机结束
+    var premiumCheckIn: String?     // 头等 / 公务舱值机柜台
+    var entrance: String?           // 建议进入的门，如 "6、7号门"
+    var departureStand: String?     // 出发机位
+    var arrivalStand: String?       // 到达机位
+    var departureBridge: String?    // 廊桥 / 远机位
+    var arrivalBridge: String?
+    var delayReason: String?
+    var stopover: String?           // 经停
+    var departureWeather: AirportWeather?
+    var arrivalWeather: AirportWeather?
+    var airlinePhone: String?
+    var departureAirportPhone: String?
+    var arrivalAirportPhone: String?
+    var gateOut: Date?              // 撤轮挡
+    var gateIn: Date?               // 上轮挡
+    var exitTime: Date?             // 预计最快出站
+    var cancelTime: Date?
+}
 
 struct WeatherDay: Codable, Hashable, Identifiable, Sendable {
     var id: String { date }

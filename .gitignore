@@ -13,3 +13,7 @@ mac/FlightDesk/dist/
 
 # 给 Gemini 的临时任务说明
 mac/task-*.md
+
+# 构建日志、给 Gemini 的任务说明
+**/.kotlin/
+android/task-*.md

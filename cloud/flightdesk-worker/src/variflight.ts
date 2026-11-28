@@ -1,12 +1,12 @@
 // 飞常准数据源 + 解析。逻辑移植自 Mac 版 VariFlightProvider.swift，输出 JSON 与 Swift 的 Flight Codable 一致
 // （日期一律 ISO8601、不带毫秒，Mac 端用 .iso8601 解码）。
-import { AIRPORTS } from "./airports";
+import { AIRPORTS } from "./airports.ts";
 
 export type Phase = "scheduled" | "checkIn" | "boarding" | "boardingClosed" | "departed" | "arrived"
   | "delayed" | "cancelled" | "diverted" | "returned" | "unknown";
 
 export interface Times { planned?: string; estimated?: string; actual?: string }
-export interface AirportRef { code: string; name?: string; city?: string; terminal?: string; timeZoneID?: string }
+export interface AirportRef { code: string; name?: string; city?: string; terminal?: string; timeZoneID?: string; latitude?: number; longitude?: number }
 export interface TrackPoint { time: string; latitude: number; longitude: number; altitudeMeters?: number; speedKmh?: number; heading?: number }
 export interface PreviousFlight { flightNo: string; origin: AirportRef; destination: AirportRef; phase: Phase; departure: Times; arrival: Times }
 export interface Flight {
@@ -16,6 +16,36 @@ export interface Flight {
   phase: Phase; statusText?: string; checkInCounters?: string; boardingGate?: string; baggageClaim?: string;
   onTimeRate?: string; shareCodes: string[]; previous?: PreviousFlight; position?: TrackPoint;
   lastUpdated: string; isDemo: boolean; raw: Record<string, string>;
+  extra?: FlightExtra;
+}
+
+/** 飞常准返回的附加信息（字段名按 2026-11-28 实测的真实返回整理；都可能为空） */
+export interface AirportWeather { summary: string; tempHigh?: string; tempLow?: string }
+export interface FlightExtra {
+  aircraftName?: string;        // generic：Airbus A321-251N neo
+  aircraftAgeYears?: number;    // FlightYear：机龄（年）
+  distanceKm?: number;          // distance
+  durationMinutes?: number;     // FlightDuration
+  checkInClose?: string;        // LastCheckinTime：值机截止（ISO）
+  boardingStart?: string;       // EstimateBoardingStartTime（ISO）
+  boardingEnd?: string;         // EstimateBoardingEndTime（ISO）
+  premiumCheckIn?: string;      // 头等舱 / 公务舱值机柜台
+  entrance?: string;            // CheckDoor：建议进入的门
+  departureStand?: string;      // DepStandGate：出发机位
+  arrivalStand?: string;        // ArrStandGate：到达机位
+  departureBridge?: string;     // bridge：廊桥 / 远机位
+  arrivalBridge?: string;       // arr_bridge
+  delayReason?: string;         // DelayReason
+  stopover?: string;            // 经停城市
+  departureWeather?: AirportWeather;
+  arrivalWeather?: AirportWeather;
+  airlinePhone?: string;
+  departureAirportPhone?: string;
+  arrivalAirportPhone?: string;
+  gateOut?: string;             // FlightOutgateTime：撤轮挡（ISO）
+  gateIn?: string;              // FlightIngateTime：上轮挡（ISO）
+  exitTime?: string;            // FastestExitTime：预计最快出站（ISO）
+  cancelTime?: string;          // FlightCancelTime（ISO）
 }
 export interface WeatherDay { date: string; summary: string; tempLow?: string; tempHigh?: string }
 
@@ -23,13 +53,16 @@ export const flightId = (f: { flightNo: string; date: string; origin: { code: st
   `${f.flightNo}-${f.date}-${f.origin.code}`;
 
 export class VariFlightError extends Error {
-  constructor(message: string, readonly status = 502) { super(message); }
+  readonly status: number;
+  constructor(message: string, status = 502) { super(message); this.status = status; }
 }
 
 // ───────── 请求 ─────────
 
 export class VariFlight {
-  constructor(private key: string, private url: string) {}
+  private key: string;
+  private url: string;
+  constructor(key: string, url: string) { this.key = key; this.url = url; }
 
   async flightsByNumber(fnum: string, date: string): Promise<Flight[]> {
     const json = await this.call("flight", { fnum, date });
@@ -156,12 +189,12 @@ export function parseFlight(raw: Record<string, unknown>, fallbackDate: string):
   const origin: AirportRef = clean({
     code: depCode, name: first(d, ["FlightDepAirport", "DepAirportZh", "depAirportName"]) ?? AIRPORTS[depCode]?.name,
     city: first(d, ["FlightDep", "DepCityZh", "depCityName"]), terminal: first(d, ["FlightHTerminal", "DepTerminal", "depTerminal"]),
-    timeZoneID: depTZ,
+    timeZoneID: depTZ, latitude: num(first(d, ["DepAirportLat"])), longitude: num(first(d, ["DepAirportLon"])),
   });
   const destination: AirportRef = clean({
     code: arrCode, name: first(d, ["FlightArrAirport", "ArrAirportZh", "arrAirportName"]) ?? AIRPORTS[arrCode]?.name,
     city: first(d, ["FlightArr", "ArrCityZh", "arrCityName"]), terminal: first(d, ["FlightTerminal", "ArrTerminal", "arrTerminal"]),
-    timeZoneID: arrTZ,
+    timeZoneID: arrTZ, latitude: num(first(d, ["ArrAirportLat"])), longitude: num(first(d, ["ArrAirportLon"])),
   });
   const shareCodes = (first(d, ["ShareFlightNo", "shareFlightNo"]) ?? "").split(/[,; /]+/).filter(s => s && s !== flightNo);
   const f: Flight = clean({
@@ -177,9 +210,60 @@ export function parseFlight(raw: Record<string, unknown>, fallbackDate: string):
     onTimeRate: first(d, ["OntimeRate", "onTimeRate", "ontime"]),
     shareCodes, previous: parsePrevious(d), position: parsePosition(d),
     lastUpdated: iso(Date.now()), isDemo: false, raw: d,
+    extra: parseExtra(d, depTZ, arrTZ),
   });
   f.id = flightId(f);
   return f;
+}
+
+export function parseExtra(d: Record<string, string>, depTZ: string, arrTZ: string): FlightExtra | undefined {
+  const first_ = first(d, ["FirstClassCheckinTable"]);
+  const biz = first(d, ["BusinessCheckinTable"]);
+  const premium = first_ && biz && first_ !== biz ? `头等 ${first_} · 公务 ${biz}` : first_ ?? biz;
+  const stop = first(d, ["StopFlag"]) === "1" || first(d, ["StopCity"]) ? first(d, ["StopCity", "StopAirportCode"]) : undefined;
+  const e: FlightExtra = clean({
+    aircraftName: first(d, ["generic"]),
+    aircraftAgeYears: num(first(d, ["FlightYear"])),
+    distanceKm: num(first(d, ["distance"])),
+    durationMinutes: num(first(d, ["FlightDuration"])),
+    checkInClose: toISO(first(d, ["LastCheckinTime"]), depTZ),
+    boardingStart: toISO(first(d, ["EstimateBoardingStartTime"]), depTZ),
+    boardingEnd: toISO(first(d, ["EstimateBoardingEndTime"]), depTZ),
+    premiumCheckIn: premium,
+    entrance: first(d, ["CheckDoor"]),
+    departureStand: first(d, ["DepStandGate"]),
+    arrivalStand: first(d, ["ArrStandGate"]),
+    departureBridge: first(d, ["bridge"]),
+    arrivalBridge: first(d, ["arr_bridge"]),
+    delayReason: first(d, ["DelayReason"]),
+    stopover: stop,
+    departureWeather: parseWeather(first(d, ["DepWeather"])),
+    arrivalWeather: parseWeather(first(d, ["ArrWeather"])),
+    airlinePhone: first(d, ["airlinetel"]),
+    departureAirportPhone: first(d, ["deptel"]),
+    arrivalAirportPhone: first(d, ["arrtel"]),
+    gateOut: toISO(first(d, ["FlightOutgateTime"]), depTZ),
+    gateIn: toISO(first(d, ["FlightIngateTime"]), arrTZ),
+    exitTime: toISO(first(d, ["FastestExitTime"]), arrTZ),
+    cancelTime: toISO(first(d, ["FlightCancelTime"]), depTZ),
+  });
+  return Object.keys(e).length ? e : undefined;
+}
+
+/** "晴||||16/10" → { summary: 晴, tempHigh: 16, tempLow: 10 } */
+export function parseWeather(s?: string): AirportWeather | undefined {
+  if (!s) return;
+  const parts = s.split("|").map(x => x.trim());
+  const summary = parts.find(x => x && !/^-?\d+\/-?\d+$/.test(x));
+  const temps = parts.find(x => /^-?\d+\/-?\d+$/.test(x))?.split("/");
+  if (!summary && !temps) return;
+  return clean({ summary: summary ?? "", tempHigh: temps?.[0], tempLow: temps?.[1] });
+}
+
+function num(s?: string): number | undefined {
+  if (s === undefined) return;
+  const n = Number(s);
+  return Number.isFinite(n) ? n : undefined;
 }
 
 export function parsePrevious(d: Record<string, string>): PreviousFlight | undefined {

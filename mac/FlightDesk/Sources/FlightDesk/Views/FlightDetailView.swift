@@ -24,6 +24,7 @@ struct FlightDetailView: View {
                         headerSection(w.flight)
                         routeCard(w.flight)
                         infoGrid(w.flight)
+                        extraSection(w.flight)
                         previousFlightCard(w.flight.previous)
                         FlightMapView(flight: w.flight, track: w.track)
                             .frame(height: 320)
@@ -311,6 +312,83 @@ struct FlightDetailView: View {
         }
     }
 
+    // MARK: - 更多信息（飞常准附加字段，只显示有数据的项）
+
+    @ViewBuilder
+    private func extraSection(_ flight: Flight) -> some View {
+        if let e = flight.extra {
+            let dz = flight.origin.timeZone, az = flight.destination.timeZone
+            let t: (Date?, TimeZone) -> String? = { d, tz in d.map { TimeFmt.hm($0, tz) } }
+            let groups: [(String, String, [(String, String?)])] = [
+                ("时间节点", "clock", [
+                    ("值机截止", t(e.checkInClose, dz)),
+                    ("开始登机", t(e.boardingStart, dz)),
+                    ("登机结束", t(e.boardingEnd, dz)),
+                    ("撤轮挡", t(e.gateOut, dz)),
+                    ("上轮挡", t(e.gateIn, az)),
+                    ("预计出站", t(e.exitTime, az)),
+                ]),
+                ("机场与登机", "figure.walk", [
+                    ("头等/公务值机", e.premiumCheckIn),
+                    ("建议入口", e.entrance),
+                    ("出发机位", [e.departureStand, e.departureBridge].compactMap { $0 }.joined(separator: " · ").nilIfEmpty),
+                    ("到达机位", [e.arrivalStand, e.arrivalBridge].compactMap { $0 }.joined(separator: " · ").nilIfEmpty),
+                    ("经停", e.stopover),
+                ]),
+                ("飞机与航线", "airplane", [
+                    ("机型", e.aircraftName),
+                    ("机龄", e.aircraftAgeYears.map { $0 < 1 ? "不到 1 年" : String(format: "%.0f 年", $0) }),
+                    ("距离", e.distanceKm.map { "\(Int($0)) 公里" }),
+                    ("飞行时长", e.durationMinutes.map { m in let m = Int(m); return m >= 60 ? "\(m / 60) 小时 \(m % 60) 分" : "\(m) 分钟" }),
+                ]),
+                ("今日天气", "cloud.sun", [
+                    ("出发地", e.departureWeather?.text),
+                    ("目的地", e.arrivalWeather?.text),
+                ]),
+                ("电话", "phone", [
+                    ("航司客服", e.airlinePhone),
+                    ("出发机场", e.departureAirportPhone),
+                    ("到达机场", e.arrivalAirportPhone),
+                ]),
+            ]
+            VStack(alignment: .leading, spacing: 14) {
+                if let reason = nonEmpty(e.delayReason) {
+                    Label("延误原因：\(reason)", systemImage: "exclamationmark.triangle.fill")
+                        .font(.subheadline.weight(.semibold))
+                        .foregroundStyle(.orange)
+                        .padding(10)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .background(Color.orange.opacity(0.12), in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+                }
+                ForEach(groups, id: \.0) { title, icon, items in
+                    let shown = items.filter { nonEmpty($0.1) != nil }
+                    if !shown.isEmpty {
+                        VStack(alignment: .leading, spacing: 8) {
+                            Label(title, systemImage: icon)
+                                .font(.caption.weight(.semibold))
+                                .foregroundStyle(.secondary)
+                            LazyVGrid(columns: [GridItem(.adaptive(minimum: 130), spacing: 10)], spacing: 10) {
+                                ForEach(shown, id: \.0) { label, value in
+                                    VStack(alignment: .leading, spacing: 4) {
+                                        Text(label).font(.caption).foregroundStyle(.secondary)
+                                        Text(value ?? "")
+                                            .font(.subheadline.weight(.semibold).monospacedDigit())
+                                            .lineLimit(2)
+                                            .textSelection(.enabled)
+                                    }
+                                    .padding(12)
+                                    .frame(maxWidth: .infinity, alignment: .leading)
+                                    .background(RoundedRectangle(cornerRadius: 10, style: .continuous).fill(Color(nsColor: .controlBackgroundColor)))
+                                    .overlay(RoundedRectangle(cornerRadius: 10, style: .continuous).strokeBorder(Color.primary.opacity(0.08), lineWidth: 1))
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+
     // MARK: - 前序航班卡
 
     private func previousFlightCard(_ previous: PreviousFlight?) -> some View {
@@ -550,4 +628,8 @@ struct FlightDetailView: View {
         }
         return trimmed
     }
+}
+
+private extension String {
+    var nilIfEmpty: String? { isEmpty ? nil : self }
 }

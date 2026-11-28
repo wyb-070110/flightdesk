@@ -88,8 +88,12 @@ async function route(req: Request, env: Env): Promise<Response> {
       if (dep && arr) return json({ flights: await withBudget(env, () => vf(env).flightsByRoute(dep.toUpperCase(), arr.toUpperCase(), date)) });
       throw new HttpError(400, "需要 fnum，或 dep + arr");
     }
-    case "weather":
-      return json({ days: await weather(env, (url.searchParams.get("airport") ?? "").toUpperCase()) });
+    case "weather": {
+      const airport = (url.searchParams.get("airport") ?? "").toUpperCase();
+      // 调试：?raw=1 跳过缓存，原样返回飞常准的天气 JSON（花一次额度 ¥0.1），用来对齐解析
+      if (url.searchParams.get("raw") === "1") return json({ raw: await rawWeather(env, airport) });
+      return json({ days: await weather(env, airport) });
+    }
     case "mail":
       if (m === "GET" && seg.length === 1) return json({ flights: await listMail(env) });
       if (m === "POST" && seg.length === 1) return json(await receiveMail(env, (await body()).flights ?? []));
@@ -257,6 +261,7 @@ export function diff(o: Flight, n: Flight): { title: string; body: string }[] {
   }
   if (changed(o.checkInCounters, n.checkInCounters)) out.push({ title: `${no} 值机柜台`, body: n.checkInCounters! });
   if (changed(o.baggageClaim, n.baggageClaim)) out.push({ title: `${no} 行李转盘`, body: `转盘 ${n.baggageClaim}` });
+  if (changed(o.extra?.delayReason, n.extra?.delayReason)) out.push({ title: `${no} 延误原因`, body: n.extra!.delayReason! });
   const a = o.departure.estimated, b = n.departure.estimated;
   if (a && b && Math.abs(Date.parse(b) - Date.parse(a)) >= 600_000 && o.phase === n.phase) {
     out.push({ title: `${no} 预计起飞时间变化`, body: `${hm(a, tz)} → ${hm(b, tz)}` });
@@ -322,6 +327,21 @@ async function weather(env: Env, airport: string): Promise<WeatherDay[]> {
   await env.DB.prepare("INSERT OR REPLACE INTO weather_cache (key, data, at) VALUES (?, ?, ?)").bind(key, JSON.stringify(days), Date.now()).run();
   await env.DB.prepare("DELETE FROM weather_cache WHERE at < ?").bind(Date.now() - 3 * 86400_000).run();
   return days;
+}
+
+/** 原样取飞常准天气接口返回（调试用，不缓存） */
+async function rawWeather(env: Env, airport: string): Promise<unknown> {
+  if (!/^[A-Z]{3}$/.test(airport)) throw new HttpError(400, "airport 需要三字码");
+  if (!env.VARIFLIGHT_KEY) throw new HttpError(503, "云端还没有配置飞常准 API key");
+  return withBudget(env, async () => {
+    const r = await fetch(env.VARIFLIGHT_URL || "https://mcp.variflight.com/api/v1/mcp/data", {
+      method: "POST",
+      headers: { "X-VARIFLIGHT-KEY": env.VARIFLIGHT_KEY!, "Content-Type": "application/json" },
+      body: JSON.stringify({ endpoint: "futureAirportWeather", params: { code: airport, type: "1" } }),
+    });
+    const text = await r.text();
+    try { return { status: r.status, body: JSON.parse(text) }; } catch { return { status: r.status, body: text.slice(0, 4000) }; }
+  });
 }
 
 // ───────────────────────── 额度 / 推送 / 工具 ─────────────────────────

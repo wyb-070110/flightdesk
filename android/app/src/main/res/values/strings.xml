@@ -1,0 +1,4 @@
+<resources>
+    <string name="app_name">FlightDesk</string>
+    <string name="widget_description">下一班航班的状态、登机口和倒计时</string>
+</resources>

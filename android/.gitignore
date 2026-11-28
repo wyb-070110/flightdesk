@@ -1,0 +1,8 @@
+.gradle/
+build/
+app/build/
+local.properties
+*.iml
+.idea/
+# Firebase 配置，含项目信息，不进公开仓库
+app/google-services.json

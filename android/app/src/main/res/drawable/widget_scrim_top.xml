@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 顶部暗角：黑 45% → 18% → 0（与 Mac 版一致） -->
+<shape xmlns:android="http://schemas.android.com/apk/res/android">
+    <gradient android:angle="270" android:startColor="#73000000" android:centerColor="#2E000000" android:endColor="#00000000" />
+</shape>

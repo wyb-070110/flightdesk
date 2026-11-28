@@ -197,7 +197,60 @@ struct VariFlightProvider: FlightProvider {
             raw: d
         )
         if f.shareCodes == [f.flightNo] { f.shareCodes = [] }
+        f.origin.latitude = first(d, ["DepAirportLat"]).flatMap(Double.init)
+        f.origin.longitude = first(d, ["DepAirportLon"]).flatMap(Double.init)
+        f.destination.latitude = first(d, ["ArrAirportLat"]).flatMap(Double.init)
+        f.destination.longitude = first(d, ["ArrAirportLon"]).flatMap(Double.init)
+        f.extra = parseExtra(d, depTZ: depTZ, arrTZ: arrTZ)
         return f
+    }
+
+    /// 附加信息：字段名来自 2026-11-28 飞常准真实返回（与云端 parseExtra 一致）
+    static func parseExtra(_ d: [String: String], depTZ: TimeZone, arrTZ: TimeZone) -> FlightExtra? {
+        let firstClass = first(d, ["FirstClassCheckinTable"])
+        let business = first(d, ["BusinessCheckinTable"])
+        let premium: String? = {
+            if let a = firstClass, let b = business, a != b { return "头等 \(a) · 公务 \(b)" }
+            return firstClass ?? business
+        }()
+        let stop = (first(d, ["StopFlag"]) == "1" || first(d, ["StopCity"]) != nil) ? first(d, ["StopCity", "StopAirportCode"]) : nil
+        let e = FlightExtra(
+            aircraftName: first(d, ["generic"]),
+            aircraftAgeYears: first(d, ["FlightYear"]).flatMap(Double.init),
+            distanceKm: first(d, ["distance"]).flatMap(Double.init),
+            durationMinutes: first(d, ["FlightDuration"]).flatMap(Double.init),
+            checkInClose: date(first(d, ["LastCheckinTime"]), depTZ),
+            boardingStart: date(first(d, ["EstimateBoardingStartTime"]), depTZ),
+            boardingEnd: date(first(d, ["EstimateBoardingEndTime"]), depTZ),
+            premiumCheckIn: premium,
+            entrance: first(d, ["CheckDoor"]),
+            departureStand: first(d, ["DepStandGate"]),
+            arrivalStand: first(d, ["ArrStandGate"]),
+            departureBridge: first(d, ["bridge"]),
+            arrivalBridge: first(d, ["arr_bridge"]),
+            delayReason: first(d, ["DelayReason"]),
+            stopover: stop,
+            departureWeather: parseWeather(first(d, ["DepWeather"])),
+            arrivalWeather: parseWeather(first(d, ["ArrWeather"])),
+            airlinePhone: first(d, ["airlinetel"]),
+            departureAirportPhone: first(d, ["deptel"]),
+            arrivalAirportPhone: first(d, ["arrtel"]),
+            gateOut: date(first(d, ["FlightOutgateTime"]), depTZ),
+            gateIn: date(first(d, ["FlightIngateTime"]), arrTZ),
+            exitTime: date(first(d, ["FastestExitTime"]), arrTZ),
+            cancelTime: date(first(d, ["FlightCancelTime"]), depTZ))
+        return e == FlightExtra() ? nil : e
+    }
+
+    /// "晴||||16/10" → 晴，高 16，低 10
+    static func parseWeather(_ s: String?) -> AirportWeather? {
+        guard let s, !s.isEmpty else { return nil }
+        let parts = s.split(separator: "|", omittingEmptySubsequences: false).map { $0.trimmingCharacters(in: .whitespaces) }
+        let isTemp: (String) -> Bool = { $0.range(of: #"^-?\d+/-?\d+$"#, options: .regularExpression) != nil }
+        let summary = parts.first { !$0.isEmpty && !isTemp($0) }
+        let temps = parts.first(where: isTemp)?.split(separator: "/").map(String.init)
+        if summary == nil && temps == nil { return nil }
+        return AirportWeather(summary: summary ?? "", tempHigh: temps?.first, tempLow: temps?.last)
     }
 
     /// 前序航班：字段名未确认，匹配所有以 pre / Pre 开头的字段

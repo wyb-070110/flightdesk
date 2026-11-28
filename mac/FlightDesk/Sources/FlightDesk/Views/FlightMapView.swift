@@ -10,11 +10,11 @@ struct FlightMapView: View {
     @State private var cameraPosition: MapCameraPosition = .automatic
 
     private var originCoordinate: CLLocationCoordinate2D? {
-        AirportDB.coordinate(for: flight.origin.code)
+        flight.origin.coordinate
     }
 
     private var destinationCoordinate: CLLocationCoordinate2D? {
-        AirportDB.coordinate(for: flight.destination.code)
+        flight.destination.coordinate
     }
 
     private var greatCircleCoordinates: [CLLocationCoordinate2D] {
