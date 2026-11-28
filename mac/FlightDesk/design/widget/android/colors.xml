@@ -1,0 +1,67 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- FlightDesk Widget Design Tokens (shared with macOS SwiftUI) -->
+
+    <!-- Text & Surface Overlays -->
+    <color name="widget_text_primary">#FFFFFFFF</color>
+    <color name="widget_text_secondary">#D9E2E8F0</color>
+    <color name="widget_text_tertiary">#A6CBD5E1</color>
+    <color name="widget_text_strikethrough">#9994A3B8</color>
+    <color name="widget_text_delay_highlight">#FFFCD34D</color>
+    <color name="widget_text_next_day">#F2FDE68A</color>
+
+    <color name="widget_scrim_dark">#99060B1A</color>
+    <color name="widget_surface_row_glass">#750B1224</color>
+    <color name="widget_border_subtle">#2EFFFFFF</color>
+    <color name="widget_cancelled_veil">#B8272E3B</color>
+    <color name="widget_cancelled_tint">#4764748B</color>
+
+    <!-- Flight Status Semantic Colors -->
+    <color name="widget_status_ontime_fg">#FFE2E8F0</color>
+    <color name="widget_status_ontime_bg">#C71E293B</color>
+
+    <color name="widget_status_boarding_fg">#FF38BDF8</color>
+    <color name="widget_status_boarding_bg">#D90C4A6E</color>
+
+    <color name="widget_status_airborne_fg">#FF34D399</color>
+    <color name="widget_status_airborne_bg">#D9064E3B</color>
+
+    <color name="widget_status_landed_fg">#FF4ADE80</color>
+    <color name="widget_status_landed_bg">#D914532D</color>
+
+    <color name="widget_status_delayed_fg">#FFFBBF24</color>
+    <color name="widget_status_delayed_bg">#E078350F</color>
+
+    <color name="widget_status_cancelled_fg">#FFF87171</color>
+    <color name="widget_status_cancelled_bg">#E67F1D1D</color>
+
+    <!-- Flight Category Capsule Colors -->
+    <color name="widget_category_domestic_bg">#4738BDF8</color>
+    <color name="widget_category_domestic_border">#8C7DD3FC</color>
+
+    <color name="widget_category_regional_bg">#472DD4BF</color>
+    <color name="widget_category_regional_border">#8C5EEAD4</color>
+
+    <color name="widget_category_international_bg">#4DA78BFA</color>
+    <color name="widget_category_international_border">#8CC4B5FD</color>
+
+    <color name="widget_category_intercontinental_bg">#52F59E0B</color>
+    <color name="widget_category_intercontinental_border">#99FCD34D</color>
+
+    <!-- Sky Scene Reference Palettes -->
+    <color name="widget_sky_dawn_top">#FF28204A</color>
+    <color name="widget_sky_dawn_mid">#FF8A4C7C</color>
+    <color name="widget_sky_dawn_horizon">#FFF59E6C</color>
+
+    <color name="widget_sky_day_top">#FF135CA1</color>
+    <color name="widget_sky_day_mid">#FF2C8BC4</color>
+    <color name="widget_sky_day_horizon">#FF8AD0EA</color>
+
+    <color name="widget_sky_dusk_top">#FF1C1236</color>
+    <color name="widget_sky_dusk_mid">#FF8F2D54</color>
+    <color name="widget_sky_dusk_horizon">#FFEA6038</color>
+
+    <color name="widget_sky_night_top">#FF050918</color>
+    <color name="widget_sky_night_mid">#FF0E1C40</color>
+    <color name="widget_sky_night_horizon">#FF1C3464</color>
+</resources>

@@ -1,0 +1,91 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="360" height="170" viewBox="0 0 360 170">
+  <defs>
+    <linearGradient id="sky" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#1C1236"/>
+      <stop offset="35%" stop-color="#60234E"/>
+      <stop offset="65%" stop-color="#B83B48"/>
+      <stop offset="86%" stop-color="#EA6038"/>
+      <stop offset="100%" stop-color="#FFAE4A"/>
+    </linearGradient>
+    <radialGradient id="sunsetGlow" cx="0.5" cy="0.80" r="0.46">
+      <stop offset="0%" stop-color="#FFD166" stop-opacity="0.92"/>
+      <stop offset="38%" stop-color="#F26B3A" stop-opacity="0.50"/>
+      <stop offset="100%" stop-color="#B83B48" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="mtnFar" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#4A1E3D"/>
+      <stop offset="100%" stop-color="#221024"/>
+    </linearGradient>
+    <linearGradient id="mtnNear" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#211026"/>
+      <stop offset="100%" stop-color="#0E0814"/>
+    </linearGradient>
+    <linearGradient id="scrimTop" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#060B1A" stop-opacity="0.42"/>
+      <stop offset="100%" stop-color="#060B1A" stop-opacity="0"/>
+    </linearGradient>
+    <linearGradient id="scrimBottom" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#060B1A" stop-opacity="0"/>
+      <stop offset="100%" stop-color="#060B1A" stop-opacity="0.58"/>
+    </linearGradient>
+  </defs>
+
+  <!-- Dusk sky -->
+  <rect x="0" y="0" width="360" height="170" fill="url(#sky)"/>
+  <rect x="0" y="0" width="360" height="170" fill="url(#sunsetGlow)"/>
+
+  <!-- First evening stars -->
+  <g fill="#FFE4C4">
+    <circle cx="130" cy="20" r="0.9" opacity="0.60"/>
+    <circle cx="176" cy="14" r="0.8" opacity="0.50"/>
+    <circle cx="228" cy="24" r="1.0" opacity="0.65"/>
+    <circle cx="72" cy="26" r="0.7" opacity="0.45"/>
+    <circle cx="292" cy="18" r="0.8" opacity="0.50"/>
+  </g>
+
+  <!-- Setting sun low on horizon -->
+  <circle cx="180" cy="130" r="22" fill="#FF9E44" opacity="0.80"/>
+  <circle cx="180" cy="130" r="14" fill="#FFD97D" opacity="0.95"/>
+
+  <!-- Dramatic backlit evening clouds -->
+  <g fill="#591E40" opacity="0.52">
+    <path d="M96,90 C108,82 126,83 136,89 C146,85 162,88 168,94 L90,94 Z"/>
+    <path d="M202,86 C214,78 232,79 242,85 C252,81 268,84 274,90 L196,90 Z"/>
+    <path d="M18,98 C30,90 48,91 58,97 C68,93 82,96 88,102 L12,102 Z"/>
+    <path d="M286,96 C298,88 316,89 326,95 C336,91 350,94 356,100 L280,100 Z"/>
+  </g>
+  <!-- Warm cloud rim highlights -->
+  <g fill="#FFAE5C" opacity="0.45">
+    <rect x="104" y="93" width="56" height="2" rx="1"/>
+    <rect x="208" y="89" width="58" height="2" rx="1"/>
+    <rect x="26" y="101" width="54" height="1.5" rx="0.75"/>
+  </g>
+
+  <!-- Far mountains -->
+  <path d="M0,136 L38,125 L82,132 L120,121 L156,130 L192,122 L230,129 L268,120 L310,130 L360,125 L360,170 L0,170 Z" fill="url(#mtnFar)" opacity="0.88"/>
+
+  <!-- Near ridge -->
+  <path d="M0,145 L58,139 L106,143 L146,136 L186,142 L232,137 L288,142 L360,139 L360,170 L0,170 Z" fill="url(#mtnNear)"/>
+
+  <!-- City & control tower silhouette + early dusk lights -->
+  <g fill="#120919">
+    <rect x="147" y="133" width="6" height="13"/>
+    <rect x="155" y="129" width="5" height="17"/>
+    <rect x="162" y="135" width="7" height="11"/>
+    <rect x="175" y="127" width="3" height="19"/>
+    <polygon points="172,127 181,127 179,124 174,124"/>
+    <rect x="187" y="134" width="8" height="12"/>
+    <rect x="197" y="131" width="5" height="15"/>
+    <rect x="204" y="136" width="6" height="10"/>
+  </g>
+  <g fill="#FFD166" opacity="0.85">
+    <circle cx="176.5" cy="123" r="1.1"/>
+    <rect x="156.5" y="132" width="1.5" height="1.5"/>
+    <rect x="190" y="137" width="1.5" height="1.5"/>
+    <rect x="199" y="134" width="1.5" height="1.5"/>
+  </g>
+
+  <!-- Top & bottom contrast scrims -->
+  <rect x="0" y="0" width="360" height="58" fill="url(#scrimTop)"/>
+  <rect x="0" y="108" width="360" height="62" fill="url(#scrimBottom)"/>
+</svg>

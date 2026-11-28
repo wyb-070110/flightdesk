@@ -1,0 +1,553 @@
+import AppKit
+import SwiftUI
+
+struct FlightDetailView: View {
+    let flightID: String
+
+    @Environment(FlightStore.self) private var store
+
+    @State private var isRefreshingOne = false
+    @State private var weatherByAirport: [String: [WeatherDay]] = [:]
+    @State private var isLoadingWeather = false
+    @State private var weatherError: String?
+    @State private var showRawData = false
+
+    private var watched: WatchedFlight? {
+        store.watched.first { $0.id == flightID }
+    }
+
+    var body: some View {
+        Group {
+            if let w = watched {
+                ScrollView {
+                    VStack(alignment: .leading, spacing: 16) {
+                        headerSection(w.flight)
+                        routeCard(w.flight)
+                        infoGrid(w.flight)
+                        previousFlightCard(w.flight.previous)
+                        FlightMapView(flight: w.flight, track: w.track)
+                            .frame(height: 320)
+                        weatherCard(w.flight)
+                        footerSection(w)
+                    }
+                    .padding(20)
+                }
+            } else {
+                ContentUnavailableView(
+                    "航班已移除",
+                    systemImage: "airplane.circle",
+                    description: Text("该航班已从关注列表中移除，请从左侧选择其他航班或重新查询。")
+                )
+            }
+        }
+        .onChange(of: flightID) { _, _ in
+            showRawData = false
+        }
+        // 每次打开 / 切换航班自动查起降两地天气（FlightStore 有 3 小时缓存）
+        .task(id: flightID) {
+            weatherByAirport = [:]
+            weatherError = nil
+            if let f = watched?.flight { await loadWeather(for: f) }
+        }
+    }
+
+    // MARK: - 头部
+
+    private func headerSection(_ flight: Flight) -> some View {
+        VStack(alignment: .leading, spacing: 8) {
+            if flight.isDemo {
+                DemoTag()
+            }
+
+            HStack(alignment: .firstTextBaseline, spacing: 10) {
+                Text(flight.flightNo)
+                    .font(.system(size: 30, weight: .bold, design: .rounded))
+                    .monospacedDigit()
+
+                PhaseBadge(phase: flight.phase)
+
+                DelayBadge(minutes: displayDelayMinutes(for: flight))
+
+                Spacer()
+
+                Text(flight.date)
+                    .font(.subheadline.monospacedDigit())
+                    .foregroundStyle(.secondary)
+            }
+
+            HStack(spacing: 8) {
+                if let airline = nonEmpty(flight.airline) {
+                    Text(airline)
+                }
+                if let airline = nonEmpty(flight.airline), let aircraft = nonEmpty(flight.aircraftType) {
+                    Text("·")
+                        .foregroundStyle(.tertiary)
+                    Text(aircraft)
+                } else if let aircraft = nonEmpty(flight.aircraftType) {
+                    Text(aircraft)
+                }
+                if let status = nonEmpty(flight.statusText), status != flight.phase.label {
+                    Text("·")
+                        .foregroundStyle(.tertiary)
+                    Text(status)
+                }
+            }
+            .font(.subheadline)
+            .foregroundStyle(.secondary)
+        }
+    }
+
+    private func displayDelayMinutes(for flight: Flight) -> Int? {
+        if flight.phase == .arrived {
+            return flight.arrivalDelayMinutes ?? flight.departureDelayMinutes
+        }
+        return flight.departureDelayMinutes ?? flight.arrivalDelayMinutes
+    }
+
+    // MARK: - 航程卡
+
+    private func routeCard(_ flight: Flight) -> some View {
+        CardSurface {
+            VStack(spacing: 16) {
+                HStack(alignment: .top, spacing: 16) {
+                    airportColumn(flight.origin, alignment: .leading)
+
+                    progressColumn(flight)
+                        .frame(maxWidth: .infinity)
+                        .padding(.top, 14)
+
+                    airportColumn(flight.destination, alignment: .trailing)
+                }
+
+                Divider()
+
+                HStack(alignment: .top, spacing: 24) {
+                    timesBlock(
+                        title: "出发 · \(TimeFmt.dateLabel(flight.departure.planned ?? flight.departure.best, flight.origin.timeZone))（当地）",
+                        times: flight.departure,
+                        timeZone: flight.origin.timeZone,
+                        base: flight.departure.planned,
+                        baseTz: flight.origin.timeZone,
+                        alignment: .leading
+                    )
+
+                    Spacer(minLength: 16)
+
+                    timesBlock(
+                        title: "到达 · \(TimeFmt.dateLabel(flight.arrival.planned ?? flight.arrival.best, flight.destination.timeZone))（当地）",
+                        times: flight.arrival,
+                        timeZone: flight.destination.timeZone,
+                        base: flight.departure.planned,
+                        baseTz: flight.origin.timeZone,
+                        alignment: .trailing
+                    )
+                }
+            }
+        }
+    }
+
+    private func airportColumn(_ airport: AirportRef, alignment: HorizontalAlignment) -> some View {
+        VStack(alignment: alignment, spacing: 4) {
+            HStack(alignment: .firstTextBaseline, spacing: 6) {
+                Text(airport.code)
+                    .font(.system(size: 26, weight: .bold, design: .rounded))
+                if let terminal = nonEmpty(airport.terminal) {
+                    Text(terminal)
+                        .font(.caption.weight(.semibold))
+                        .foregroundStyle(.secondary)
+                        .padding(.horizontal, 6)
+                        .padding(.vertical, 2)
+                        .background(Color.secondary.opacity(0.12), in: Capsule())
+                }
+            }
+
+            Text(airport.displayName)
+                .font(.headline)
+
+            if let name = nonEmpty(airport.name), name != airport.displayName {
+                Text(name)
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+                    .lineLimit(1)
+            }
+        }
+        .frame(minWidth: 110, alignment: alignment == .leading ? .leading : .trailing)
+    }
+
+    private func progressColumn(_ flight: Flight) -> some View {
+        let progress = flight.progress()
+        return VStack(spacing: 8) {
+            GeometryReader { geo in
+                let width = max(geo.size.width, 1)
+                let clamped = min(1, max(0, progress))
+                let iconX = clamped * width
+
+                ZStack(alignment: .leading) {
+                    Capsule()
+                        .fill(Color.secondary.opacity(0.2))
+                        .frame(height: 4)
+
+                    Capsule()
+                        .fill(Color.accentColor)
+                        .frame(width: max(0, iconX), height: 4)
+
+                    Image(systemName: "airplane")
+                        .font(.system(size: 14, weight: .semibold))
+                        .foregroundStyle(Color.accentColor)
+                        .background(
+                            Circle()
+                                .fill(Color(nsColor: .controlBackgroundColor))
+                                .frame(width: 22, height: 22)
+                        )
+                        .position(x: min(max(10, iconX), max(10, width - 10)), y: geo.size.height / 2)
+                }
+            }
+            .frame(height: 22)
+
+            Text(progressLabel(progress, phase: flight.phase))
+                .font(.caption2)
+                .foregroundStyle(.secondary)
+        }
+    }
+
+    private func progressLabel(_ progress: Double, phase: FlightPhase) -> String {
+        switch phase {
+        case .arrived:
+            return "已抵达"
+        case .cancelled:
+            return "已取消"
+        default:
+            if progress <= 0 {
+                return "未起飞"
+            }
+            return "飞行进度 \(Int((progress * 100).rounded()))%"
+        }
+    }
+
+    private func timesBlock(
+        title: String,
+        times: FlightTimes,
+        timeZone: TimeZone,
+        base: Date?,
+        baseTz: TimeZone,
+        alignment: HorizontalAlignment
+    ) -> some View {
+        let bestKind: TimeKind = {
+            if times.actual != nil { return .actual }
+            if times.estimated != nil { return .estimated }
+            return .planned
+        }()
+
+        return VStack(alignment: alignment, spacing: 6) {
+            Text(title)
+                .font(.caption.weight(.medium))
+                .foregroundStyle(.secondary)
+
+            timeRow(label: "计划", value: TimeFmt.hm(times.planned, timeZone, relativeTo: base, baseTz), isPrimary: bestKind == .planned)
+            timeRow(label: "预计", value: TimeFmt.hm(times.estimated, timeZone, relativeTo: base, baseTz), isPrimary: bestKind == .estimated)
+            timeRow(label: "实际", value: TimeFmt.hm(times.actual, timeZone, relativeTo: base, baseTz), isPrimary: bestKind == .actual)
+        }
+        .frame(minWidth: 130, alignment: alignment == .leading ? .leading : .trailing)
+    }
+
+    private enum TimeKind {
+        case planned, estimated, actual
+    }
+
+    private func timeRow(label: String, value: String, isPrimary: Bool) -> some View {
+        HStack(spacing: 8) {
+            Text(label)
+                .font(.caption)
+                .foregroundStyle(.secondary)
+            Text(value)
+                .font(isPrimary ? .body.weight(.bold).monospacedDigit() : .subheadline.monospacedDigit())
+                .foregroundStyle(isPrimary ? .primary : .secondary)
+        }
+    }
+
+    // MARK: - 信息网格
+
+    private func infoGrid(_ flight: Flight) -> some View {
+        let shareText: String? = flight.shareCodes.isEmpty ? nil : flight.shareCodes.joined(separator: ", ")
+        let items: [(String, String?)] = [
+            ("值机柜台", flight.checkInCounters),
+            ("登机口", flight.boardingGate),
+            ("行李转盘", flight.baggageClaim),
+            ("出发航站楼", flight.origin.terminal),
+            ("到达航站楼", flight.destination.terminal),
+            ("机号", flight.registration),
+            ("准点率", flight.onTimeRate),
+            ("共享航班", shareText)
+        ]
+
+        let columns = [
+            GridItem(.adaptive(minimum: 130), spacing: 10)
+        ]
+
+        return LazyVGrid(columns: columns, spacing: 10) {
+            ForEach(items, id: \.0) { title, rawValue in
+                let value = nonEmpty(rawValue)
+                VStack(alignment: .leading, spacing: 4) {
+                    Text(title)
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                    Text(value ?? "待公布")
+                        .font(.subheadline.weight(value == nil ? .regular : .semibold))
+                        .foregroundStyle(value == nil ? .tertiary : .primary)
+                        .lineLimit(2)
+                        .textSelection(.enabled)
+                }
+                .padding(12)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .background(
+                    RoundedRectangle(cornerRadius: 10, style: .continuous)
+                        .fill(Color(nsColor: .controlBackgroundColor))
+                )
+                .overlay(
+                    RoundedRectangle(cornerRadius: 10, style: .continuous)
+                        .strokeBorder(Color.primary.opacity(0.08), lineWidth: 1)
+                )
+            }
+        }
+    }
+
+    // MARK: - 前序航班卡
+
+    private func previousFlightCard(_ previous: PreviousFlight?) -> some View {
+        CardSurface {
+            VStack(alignment: .leading, spacing: 10) {
+                Label("前序航班", systemImage: "arrow.uturn.backward.circle")
+                    .font(.headline)
+
+                if let prev = previous {
+                    HStack(alignment: .center, spacing: 12) {
+                        VStack(alignment: .leading, spacing: 4) {
+                            HStack(spacing: 8) {
+                                Text(prev.flightNo)
+                                    .font(.title3.weight(.bold).monospacedDigit())
+                                PhaseBadge(phase: prev.phase, compact: true)
+                            }
+                            Text("\(prev.origin.displayName) (\(prev.origin.code)) → \(prev.destination.displayName) (\(prev.destination.code))")
+                                .font(.subheadline)
+                                .foregroundStyle(.secondary)
+                        }
+
+                        Spacer()
+
+                        VStack(alignment: .trailing, spacing: 2) {
+                            Text(prev.arrival.actual != nil ? "实际到达" : "预计到达")
+                                .font(.caption)
+                                .foregroundStyle(.secondary)
+                            Text(TimeFmt.hm(prev.arrival.best, prev.destination.timeZone))
+                                .font(.title3.weight(.semibold).monospacedDigit())
+                        }
+                    }
+                } else {
+                    Text("暂无前序航班信息")
+                        .font(.subheadline)
+                        .foregroundStyle(.secondary)
+                }
+            }
+        }
+    }
+
+    // MARK: - 起降两地天气（出行当日 + 次日）
+
+    private func weatherCard(_ flight: Flight) -> some View {
+        CardSurface {
+            VStack(alignment: .leading, spacing: 12) {
+                HStack {
+                    Label("天气", systemImage: "cloud.sun")
+                        .font(.headline)
+                    Text("出行当日与次日 · 当地日期")
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                    Spacer()
+                    if isLoadingWeather {
+                        ProgressView().controlSize(.small)
+                    }
+                }
+
+                if let weatherError {
+                    Text(weatherError)
+                        .font(.caption)
+                        .foregroundStyle(.red)
+                }
+
+                HStack(alignment: .top, spacing: 14) {
+                    weatherColumn(title: "出发", airport: flight.origin,
+                                  day: flight.departure.planned ?? flight.departure.best)
+                    Divider()
+                    weatherColumn(title: "到达", airport: flight.destination,
+                                  day: flight.arrival.planned ?? flight.arrival.best)
+                }
+            }
+        }
+    }
+
+    private func weatherColumn(title: String, airport: AirportRef, day: Date?) -> some View {
+        let tz = airport.timeZone
+        let travelDay = day ?? Date()
+        let nextDay = travelDay.addingTimeInterval(86400)
+        let days = weatherByAirport[airport.code]
+        return VStack(alignment: .leading, spacing: 8) {
+            Text("\(title) · \(airport.displayName) \(airport.code)")
+                .font(.subheadline.weight(.semibold))
+            HStack(spacing: 8) {
+                weatherTile(label: "当日", date: travelDay, tz: tz, days: days)
+                weatherTile(label: "次日", date: nextDay, tz: tz, days: days)
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+    }
+
+    private func weatherTile(label: String, date: Date, tz: TimeZone, days: [WeatherDay]?) -> some View {
+        let match = days.flatMap { Self.forecast(for: date, tz: tz, in: $0) }
+        return VStack(alignment: .leading, spacing: 4) {
+            Text("\(label) \(TimeFmt.dateLabel(date, tz))")
+                .font(.caption.monospacedDigit())
+                .foregroundStyle(.secondary)
+            if let match {
+                Text(match.summary)
+                    .font(.subheadline.weight(.medium))
+                    .lineLimit(1)
+                Text(temperatureRange(match))
+                    .font(.caption.monospacedDigit())
+                    .foregroundStyle(.secondary)
+            } else if days == nil {
+                Text(isLoadingWeather ? "查询中…" : "--")
+                    .font(.subheadline)
+                    .foregroundStyle(.secondary)
+            } else {
+                Text("超出预报范围")
+                    .font(.subheadline)
+                    .foregroundStyle(.secondary)
+                Text("只能查今天起 3 天")
+                    .font(.caption2)
+                    .foregroundStyle(.tertiary)
+            }
+        }
+        .padding(10)
+        .frame(maxWidth: .infinity, minHeight: 72, alignment: .topLeading)
+        .background(RoundedRectangle(cornerRadius: 8, style: .continuous).fill(Color.secondary.opacity(0.08)))
+    }
+
+    /// 在预报里找某个当地日期：先按日期字符串匹配，匹配不上再按"今天起第几天"取
+    static func forecast(for date: Date, tz: TimeZone, in days: [WeatherDay]) -> WeatherDay? {
+        let key = FlightStore.dayString(date, tz)
+        let digits = key.filter(\.isNumber)
+        if let hit = days.first(where: { $0.date.hasPrefix(key) || $0.date.filter(\.isNumber).hasPrefix(digits) }) {
+            return hit
+        }
+        var cal = Calendar(identifier: .gregorian)
+        cal.timeZone = tz
+        let offset = cal.dateComponents([.day], from: cal.startOfDay(for: Date()), to: cal.startOfDay(for: date)).day ?? -1
+        let datesParsed = days.contains { $0.date.filter(\.isNumber).count >= 8 }
+        guard !datesParsed, offset >= 0, offset < days.count else { return nil }
+        return days[offset]
+    }
+
+    private func temperatureRange(_ day: WeatherDay) -> String {
+        switch (nonEmpty(day.tempLow), nonEmpty(day.tempHigh)) {
+        case let (low?, high?): return "\(low) ~ \(high)"
+        case let (low?, nil): return "最低 \(low)"
+        case let (nil, high?): return "最高 \(high)"
+        case (nil, nil): return "--"
+        }
+    }
+
+    /// 查起降两地天气；FlightStore 按"机场+日期"缓存，每个机场每天只真实调用一次
+    private func loadWeather(for flight: Flight) async {
+        isLoadingWeather = true
+        weatherError = nil
+        defer { isLoadingWeather = false }
+        for code in Set([flight.origin.code, flight.destination.code]) {
+            do {
+                weatherByAirport[code] = try await store.weather(airport: code)
+            } catch {
+                weatherByAirport[code] = []
+                weatherError = error.localizedDescription
+            }
+        }
+    }
+
+    // MARK: - 底部操作与原始数据
+
+    private func footerSection(_ w: WatchedFlight) -> some View {
+        VStack(alignment: .leading, spacing: 12) {
+            HStack(alignment: .center, spacing: 12) {
+                VStack(alignment: .leading, spacing: 3) {
+                    Text("更新于 \(TimeFmt.relative(w.flight.lastUpdated))")
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+
+                    if let err = nonEmpty(w.lastError) {
+                        Text(err)
+                            .font(.caption2)
+                            .foregroundStyle(.red)
+                    }
+                }
+
+                Spacer()
+
+                Button {
+                    Task {
+                        isRefreshingOne = true
+                        await store.refresh(flightID)
+                        isRefreshingOne = false
+                    }
+                } label: {
+                    if isRefreshingOne {
+                        ProgressView()
+                            .controlSize(.small)
+                    } else {
+                        Label("刷新", systemImage: "arrow.clockwise")
+                    }
+                }
+                .disabled(isRefreshingOne)
+
+                Button(role: .destructive) {
+                    store.unwatch(flightID)
+                } label: {
+                    Label("取消关注", systemImage: "star.slash")
+                }
+            }
+
+            CardSurface {
+                DisclosureGroup("原始数据", isExpanded: $showRawData) {
+                    if w.flight.raw.isEmpty {
+                        Text("无原始字段")
+                            .font(.caption)
+                            .foregroundStyle(.secondary)
+                            .padding(.top, 8)
+                    } else {
+                        let sorted = w.flight.raw.sorted { $0.key < $1.key }
+                        VStack(alignment: .leading, spacing: 4) {
+                            ForEach(sorted, id: \.key) { pair in
+                                HStack(alignment: .top, spacing: 8) {
+                                    Text(pair.key)
+                                        .foregroundStyle(.secondary)
+                                        .frame(minWidth: 140, alignment: .leading)
+                                    Text(pair.value)
+                                        .foregroundStyle(.primary)
+                                        .frame(maxWidth: .infinity, alignment: .leading)
+                                }
+                                .font(.system(.caption, design: .monospaced))
+                            }
+                        }
+                        .textSelection(.enabled)
+                        .padding(.top, 8)
+                    }
+                }
+                .font(.subheadline.weight(.medium))
+            }
+        }
+    }
+
+    private func nonEmpty(_ text: String?) -> String? {
+        guard let trimmed = text?.trimmingCharacters(in: .whitespacesAndNewlines), !trimmed.isEmpty else {
+            return nil
+        }
+        return trimmed
+    }
+}

@@ -1,0 +1,375 @@
+// FlightDesk 云端：Cloudflare Worker + D1
+// - 唯一的数据源：关注列表、轨迹、邮件待确认都存在 D1
+// - 每 5 分钟定时任务：按自适应间隔查飞常准，状态变化推 ntfy
+// - Mac / 安卓 / Gmail 脚本都通过 /api/* 读写（Bearer token）
+import {
+  VariFlight, VariFlightError, flightId, iso, best, delayMinutes, hm,
+  type Flight, type TrackPoint, type WeatherDay, type Phase,
+} from "./variflight";
+
+type D1Database = any;
+
+export interface Env {
+  DB: D1Database;
+  API_TOKEN: string;
+  VARIFLIGHT_KEY?: string;
+  VARIFLIGHT_URL?: string;
+  NTFY_SERVER?: string;
+  NTFY_TOPIC?: string;
+  POLL_MINUTES?: string;      // 起飞前 4 小时内及飞行中的刷新间隔
+  DAILY_CALL_LIMIT?: string;  // 每天最多调用飞常准几次（按北京时间算天）
+}
+
+export interface Watched { flight: Flight; track: TrackPoint[]; addedAt: string; lastError?: string }
+interface MailFlight { id: string; flightNo: string; date: string; dep?: string; arr?: string; subject?: string; from?: string; receivedAt?: string; source?: string }
+
+class HttpError extends Error { constructor(readonly status: number, message: string) { super(message); } }
+
+const PHASE_LABEL: Record<Phase, string> = {
+  scheduled: "计划", checkIn: "值机中", boarding: "登机中", boardingClosed: "登机结束", departed: "已起飞",
+  arrived: "已到达", delayed: "延误", cancelled: "取消", diverted: "备降", returned: "返航", unknown: "未知",
+};
+
+export default {
+  async fetch(req: Request, env: Env): Promise<Response> {
+    try {
+      return await route(req, env);
+    } catch (e: any) {
+      const status = e instanceof HttpError ? e.status : e instanceof VariFlightError ? e.status : 500;
+      return json({ error: e?.message ?? String(e) }, status);
+    }
+  },
+  async scheduled(_evt: unknown, env: Env, ctx: { waitUntil(p: Promise<unknown>): void }) {
+    ctx.waitUntil(runCron(env));
+  },
+};
+
+// ───────────────────────── 路由 ─────────────────────────
+
+async function route(req: Request, env: Env): Promise<Response> {
+  const url = new URL(req.url);
+  const path = url.pathname.replace(/\/+$/, "");
+  if (path === "" || path === "/health") return json({ ok: true, service: "flightdesk" });
+  if (!path.startsWith("/api/")) throw new HttpError(404, "not found");
+  authorize(req, url, env);
+
+  const m = req.method;
+  const seg = path.split("/").slice(2).map(decodeURIComponent); // ["flights", id, "refresh"]
+  const body = async () => (await req.json().catch(() => ({}))) as any;
+
+  switch (seg[0]) {
+    case "status":
+      return json(await status(env));
+    case "flights":
+      if (m === "GET" && seg.length === 1) return json({ flights: await listWatched(env) });
+      if (m === "POST" && seg.length === 1) {
+        const b = await body();
+        // 客户端刚查到的完整航班数据可以直接存，省一次飞常准查询（¥0.5）
+        if (b.flight && typeof b.flight === "object") return json(await storeFlight(env, b.flight), 201);
+        return json(await addFlight(env, String(b.flightNo ?? ""), String(b.date ?? ""), b.dep ? String(b.dep) : undefined), 201);
+      }
+      if (m === "DELETE" && seg.length === 2) {
+        await env.DB.prepare("DELETE FROM flights WHERE id = ?").bind(seg[1]).run();
+        return json({ ok: true });
+      }
+      if (m === "POST" && seg[2] === "refresh") {
+        const row = await env.DB.prepare("SELECT * FROM flights WHERE id = ?").bind(seg[1]).first();
+        if (!row) throw new HttpError(404, "航班不在关注列表里");
+        return json(await refresh(env, row));
+      }
+      break;
+    case "search": {
+      const date = needDate(url.searchParams.get("date"));
+      const fnum = url.searchParams.get("fnum");
+      if (fnum) return json({ flights: await withBudget(env, () => vf(env).flightsByNumber(normNo(fnum), date)) });
+      const dep = url.searchParams.get("dep"), arr = url.searchParams.get("arr");
+      if (dep && arr) return json({ flights: await withBudget(env, () => vf(env).flightsByRoute(dep.toUpperCase(), arr.toUpperCase(), date)) });
+      throw new HttpError(400, "需要 fnum，或 dep + arr");
+    }
+    case "weather":
+      return json({ days: await weather(env, (url.searchParams.get("airport") ?? "").toUpperCase()) });
+    case "mail":
+      if (m === "GET" && seg.length === 1) return json({ flights: await listMail(env) });
+      if (m === "POST" && seg.length === 1) return json(await receiveMail(env, (await body()).flights ?? []));
+      if (m === "POST" && seg.length === 3 && (seg[2] === "accept" || seg[2] === "ignore")) {
+        return json(await resolveMail(env, seg[1], seg[2] === "accept"));
+      }
+      break;
+    case "test-push":
+      return json({ sent: await push(env, "FlightDesk 测试推送", "云端推送已经配置好了 ✈️") });
+  }
+  throw new HttpError(404, "not found");
+}
+
+function authorize(req: Request, url: URL, env: Env) {
+  if (!env.API_TOKEN) throw new HttpError(500, "Worker 没有配置 API_TOKEN");
+  const h = req.headers.get("Authorization") ?? "";
+  const token = h.startsWith("Bearer ") ? h.slice(7) : url.searchParams.get("token") ?? "";
+  if (token.length !== env.API_TOKEN.length || !timingSafeEqual(token, env.API_TOKEN)) throw new HttpError(401, "unauthorized");
+}
+
+function timingSafeEqual(a: string, b: string) {
+  let r = 0;
+  for (let i = 0; i < a.length; i++) r |= a.charCodeAt(i) ^ b.charCodeAt(i);
+  return r === 0;
+}
+
+// ───────────────────────── 关注列表 ─────────────────────────
+
+function rowToWatched(r: any): Watched {
+  const w: Watched = { flight: JSON.parse(r.data), track: JSON.parse(r.track || "[]"), addedAt: r.added_at };
+  if (r.last_error) w.lastError = r.last_error;
+  return w;
+}
+
+async function listWatched(env: Env): Promise<Watched[]> {
+  const { results } = await env.DB.prepare("SELECT * FROM flights ORDER BY date, flight_no").all();
+  return (results ?? []).map(rowToWatched);
+}
+
+async function addFlight(env: Env, flightNo: string, date: string, dep?: string): Promise<Watched> {
+  const fnum = normNo(flightNo);
+  if (!/^[A-Z0-9]{2}\d{1,4}$/.test(fnum)) throw new HttpError(400, "航班号格式不对，例如 MU5101");
+  needDate(date);
+  const list = await withBudget(env, () => vf(env).flightsByNumber(fnum, date));
+  const f = list.find(x => !dep || x.origin.code === dep.toUpperCase()) ?? list[0];
+  if (!f) throw new HttpError(404, `没有找到 ${fnum} ${date}`);
+  return storeFlight(env, f);
+}
+
+/** 存入关注列表（已存在则更新数据） */
+async function storeFlight(env: Env, f: Flight): Promise<Watched> {
+  if (!f.flightNo || !/^[A-Z0-9]{2}\d{1,4}$/.test(f.flightNo) || !/^\d{4}-\d{2}-\d{2}$/.test(f.date ?? "") || !f.origin?.code
+      || !f.destination?.code || !f.departure || !f.arrival || !f.phase) {
+    throw new HttpError(400, "航班数据不完整");
+  }
+  if (f.isDemo) throw new HttpError(400, "演示数据不能存到云端");
+  f.id = flightId(f);
+  f.shareCodes ??= [];
+  f.raw ??= {};
+  const now = iso(Date.now());
+  await env.DB.prepare(
+    `INSERT INTO flights (id, flight_no, date, dep, data, track, added_at, last_polled)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+     ON CONFLICT(id) DO UPDATE SET data = excluded.data, last_polled = excluded.last_polled, last_error = NULL`,
+  ).bind(f.id, f.flightNo, f.date, f.origin.code, JSON.stringify(f), JSON.stringify(f.position ? [f.position] : []), now, Date.now()).run();
+  const row = await env.DB.prepare("SELECT * FROM flights WHERE id = ?").bind(f.id).first();
+  return rowToWatched(row);
+}
+
+/** 刷新一个关注中的航班：查数据源 → 对比 → 推送 → 存库 */
+async function refresh(env: Env, row: any): Promise<Watched> {
+  const old: Flight = JSON.parse(row.data);
+  const track: TrackPoint[] = JSON.parse(row.track || "[]");
+  try {
+    const list = await withBudget(env, () => vf(env).flightsByNumber(old.flightNo, old.date));
+    const fresh = list.find(x => x.origin.code === old.origin.code) ?? list[0];
+    if (!fresh) throw new HttpError(404, "数据源里找不到这个航班了");
+    fresh.id = old.id; // 保持 id 稳定
+    if (fresh.phase === "departed" && fresh.registration) {
+      const pos = await withBudget(env, () => vf(env).position(fresh.registration!)).catch(() => undefined);
+      if (pos) fresh.position = pos;
+    }
+    if (fresh.position) {
+      const last = track[track.length - 1];
+      if (!last || last.latitude !== fresh.position.latitude || last.longitude !== fresh.position.longitude) track.push(fresh.position);
+    }
+    await env.DB.prepare("UPDATE flights SET data = ?, track = ?, last_polled = ?, last_error = NULL WHERE id = ?")
+      .bind(JSON.stringify(fresh), JSON.stringify(track.slice(-500)), Date.now(), old.id).run();
+    for (const c of diff(old, fresh)) await push(env, c.title, c.body);
+    return { flight: fresh, track, addedAt: row.added_at };
+  } catch (e: any) {
+    await env.DB.prepare("UPDATE flights SET last_polled = ?, last_error = ? WHERE id = ?")
+      .bind(Date.now(), String(e?.message ?? e).slice(0, 300), old.id).run();
+    throw e;
+  }
+}
+
+// ───────────────────────── 定时任务 ─────────────────────────
+
+export async function runCron(env: Env): Promise<{ checked: number; refreshed: number; errors: string[] }> {
+  const now = Date.now();
+  const minutes = Number(env.POLL_MINUTES ?? 10);
+  const { results } = await env.DB.prepare("SELECT * FROM flights").all();
+  let refreshed = 0;
+  const errors: string[] = [];
+  for (const row of results ?? []) {
+    const f: Flight = JSON.parse(row.data);
+    const interval = pollInterval(f, minutes, now);
+    if (interval === undefined || now - (row.last_polled ?? 0) < interval * 1000 - 30_000) continue;
+    if (!env.VARIFLIGHT_KEY) break;
+    try {
+      await refresh(env, row);
+      refreshed++;
+    } catch (e: any) {
+      errors.push(`${f.flightNo}: ${e?.message ?? e}`);
+      if (e instanceof HttpError && e.status === 429) break; // 今日额度用完
+    }
+  }
+  // 清理：到达/取消超过 7 天的航班、60 天前的邮件回执
+  await env.DB.prepare("DELETE FROM flights WHERE date < ?").bind(shanghaiDate(now - 7 * 86400_000)).run();
+  await env.DB.prepare("DELETE FROM mail_seen WHERE at < ?").bind(now - 60 * 86400_000).run();
+  await setMeta(env, "lastCron", JSON.stringify({ at: iso(now), checked: results?.length ?? 0, refreshed, errors }));
+  return { checked: results?.length ?? 0, refreshed, errors };
+}
+
+/** 自适应刷新间隔（秒）：>24h 6 小时一次；4–24h 1 小时；4h 内和飞行中按 POLL_MINUTES；到达后 1 小时内继续（等行李转盘） */
+export function pollInterval(f: Flight, minutes: number, now: number): number | undefined {
+  if (f.phase === "cancelled") return;
+  if (f.phase === "arrived") {
+    const arr = best(f.arrival);
+    return arr && now - Date.parse(arr) < 3600_000 ? minutes * 60 : undefined;
+  }
+  if (f.phase === "departed") return minutes * 60;
+  const dep = best(f.departure);
+  if (!dep) return 3600;
+  const hours = (Date.parse(dep) - now) / 3600_000;
+  if (hours > 24) return 6 * 3600;
+  if (hours > 4) return 3600;
+  return minutes * 60;
+}
+
+// ───────────────────────── 变化检测 ─────────────────────────
+
+export function diff(o: Flight, n: Flight): { title: string; body: string }[] {
+  const out: { title: string; body: string }[] = [];
+  const no = n.flightNo;
+  const tz = n.origin.timeZoneID ?? "Asia/Shanghai";
+  const changed = (a?: string, b?: string) => !!b && (a ?? "") !== b;
+  if (o.phase !== n.phase) {
+    let body = `${PHASE_LABEL[o.phase]} → ${PHASE_LABEL[n.phase]}`;
+    const d = delayMinutes(n.departure);
+    if (n.phase === "delayed" && d && d > 0) body += `，预计晚 ${d} 分钟`;
+    out.push({ title: `${no} ${PHASE_LABEL[n.phase]}`, body });
+  }
+  if (changed(o.boardingGate, n.boardingGate)) {
+    out.push({ title: `${no} 登机口${o.boardingGate ? "变更" : "公布"}`, body: o.boardingGate ? `${o.boardingGate} → ${n.boardingGate}` : `登机口 ${n.boardingGate}` });
+  }
+  if (changed(o.checkInCounters, n.checkInCounters)) out.push({ title: `${no} 值机柜台`, body: n.checkInCounters! });
+  if (changed(o.baggageClaim, n.baggageClaim)) out.push({ title: `${no} 行李转盘`, body: `转盘 ${n.baggageClaim}` });
+  const a = o.departure.estimated, b = n.departure.estimated;
+  if (a && b && Math.abs(Date.parse(b) - Date.parse(a)) >= 600_000 && o.phase === n.phase) {
+    out.push({ title: `${no} 预计起飞时间变化`, body: `${hm(a, tz)} → ${hm(b, tz)}` });
+  }
+  if (o.previous && n.previous && o.previous.phase !== n.previous.phase
+      && ["departed", "arrived", "delayed", "cancelled"].includes(n.previous.phase)) {
+    out.push({ title: `${no} 前序航班${PHASE_LABEL[n.previous.phase]}`, body: `${n.previous.flightNo} ${n.previous.origin.code}→${n.previous.destination.code}` });
+  }
+  return out;
+}
+
+// ───────────────────────── 邮件导入 ─────────────────────────
+
+async function listMail(env: Env): Promise<MailFlight[]> {
+  const { results } = await env.DB.prepare("SELECT data FROM mail_pending ORDER BY created_at").all();
+  return (results ?? []).map((r: any) => JSON.parse(r.data));
+}
+
+/** Gmail 脚本提交找到的航班：去重后进待确认列表，并推送一条通知 */
+async function receiveMail(env: Env, flights: any[]): Promise<{ added: number }> {
+  let added = 0;
+  for (const raw of flights.slice(0, 50)) {
+    const flightNo = normNo(String(raw.flightNo ?? ""));
+    const date = String(raw.date ?? "");
+    if (!/^[A-Z0-9]{2}\d{1,4}$/.test(flightNo) || !/^\d{4}-\d{2}-\d{2}$/.test(date)) continue;
+    const id = `${flightNo}_${date}`;
+    const seen = await env.DB.prepare("SELECT 1 FROM mail_seen WHERE id = ?").bind(id).first();
+    const watched = await env.DB.prepare("SELECT 1 FROM flights WHERE flight_no = ? AND date = ?").bind(flightNo, date).first();
+    if (seen || watched) continue;
+    const mf: MailFlight = { id, flightNo, date };
+    for (const k of ["dep", "arr", "subject", "from", "receivedAt", "source"] as const) if (raw[k]) mf[k] = String(raw[k]).slice(0, 160);
+    const r = await env.DB.prepare("INSERT OR IGNORE INTO mail_pending (id, data, created_at) VALUES (?, ?, ?)")
+      .bind(id, JSON.stringify(mf), Date.now()).run();
+    if (r.meta?.changes) {
+      added++;
+      const route = mf.dep && mf.arr ? ` ${mf.dep}→${mf.arr}` : "";
+      await push(env, `邮件里发现航班 ${flightNo}`, `${date}${route}\n在 FlightDesk 里确认关注`, 3);
+    }
+  }
+  return { added };
+}
+
+async function resolveMail(env: Env, id: string, accept: boolean): Promise<{ ok: true; watched?: Watched }> {
+  const row = await env.DB.prepare("SELECT data FROM mail_pending WHERE id = ?").bind(id).first();
+  if (!row) throw new HttpError(404, "待确认列表里没有这个航班");
+  const mf: MailFlight = JSON.parse(row.data);
+  const watched = accept ? await addFlight(env, mf.flightNo, mf.date, mf.dep) : undefined;
+  await env.DB.batch([
+    env.DB.prepare("DELETE FROM mail_pending WHERE id = ?").bind(id),
+    env.DB.prepare("INSERT OR REPLACE INTO mail_seen (id, at) VALUES (?, ?)").bind(id, Date.now()),
+  ]);
+  return { ok: true, watched };
+}
+
+// ───────────────────────── 天气（每个机场每天最多查一次） ─────────────────────────
+
+async function weather(env: Env, airport: string): Promise<WeatherDay[]> {
+  if (!/^[A-Z]{3}$/.test(airport)) throw new HttpError(400, "airport 需要三字码");
+  const key = `${airport}:${shanghaiDate(Date.now())}`;
+  const hit = await env.DB.prepare("SELECT data FROM weather_cache WHERE key = ?").bind(key).first();
+  if (hit) return JSON.parse(hit.data);
+  const days = await withBudget(env, () => vf(env).weather(airport));
+  await env.DB.prepare("INSERT OR REPLACE INTO weather_cache (key, data, at) VALUES (?, ?, ?)").bind(key, JSON.stringify(days), Date.now()).run();
+  await env.DB.prepare("DELETE FROM weather_cache WHERE at < ?").bind(Date.now() - 3 * 86400_000).run();
+  return days;
+}
+
+// ───────────────────────── 额度 / 推送 / 工具 ─────────────────────────
+
+function vf(env: Env) {
+  if (!env.VARIFLIGHT_KEY) throw new HttpError(503, "云端还没有配置飞常准 API key");
+  return new VariFlight(env.VARIFLIGHT_KEY, env.VARIFLIGHT_URL || "https://mcp.variflight.com/api/v1/mcp/data");
+}
+
+/** 每次调用飞常准前计数；超过每日上限直接拒绝，防止烧额度 */
+async function withBudget<T>(env: Env, fn: () => Promise<T>): Promise<T> {
+  const limit = Number(env.DAILY_CALL_LIMIT ?? 150);
+  const key = `calls:${shanghaiDate(Date.now())}`;
+  const row = await env.DB.prepare(
+    "INSERT INTO meta (k, v) VALUES (?, '1') ON CONFLICT(k) DO UPDATE SET v = CAST(v AS INTEGER) + 1 RETURNING v",
+  ).bind(key).first();
+  if (Number(row?.v ?? 0) > limit) throw new HttpError(429, `今天已调用飞常准 ${limit} 次，达到上限`);
+  return fn();
+}
+
+async function status(env: Env) {
+  const calls = await env.DB.prepare("SELECT v FROM meta WHERE k = ?").bind(`calls:${shanghaiDate(Date.now())}`).first();
+  const cron = await env.DB.prepare("SELECT v FROM meta WHERE k = 'lastCron'").first();
+  const n = await env.DB.prepare("SELECT COUNT(*) AS n FROM flights").first();
+  return {
+    hasVariFlightKey: !!env.VARIFLIGHT_KEY,
+    pushEnabled: !!env.NTFY_TOPIC,
+    callsToday: Number(calls?.v ?? 0),
+    dailyCallLimit: Number(env.DAILY_CALL_LIMIT ?? 150),
+    pollMinutes: Number(env.POLL_MINUTES ?? 10),
+    watchedCount: Number(n?.n ?? 0),
+    lastCron: cron ? JSON.parse(cron.v) : null,
+  };
+}
+
+async function push(env: Env, title: string, message: string, priority = 4): Promise<boolean> {
+  if (!env.NTFY_TOPIC) return false;
+  const r = await fetch(env.NTFY_SERVER || "https://ntfy.sh", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ topic: env.NTFY_TOPIC, title, message, priority, tags: ["airplane"] }),
+  }).catch(() => undefined);
+  return !!r?.ok;
+}
+
+async function setMeta(env: Env, k: string, v: string) {
+  await env.DB.prepare("INSERT OR REPLACE INTO meta (k, v) VALUES (?, ?)").bind(k, v).run();
+}
+
+const normNo = (s: string) => s.toUpperCase().replace(/\s+/g, "");
+
+function needDate(s: string | null): string {
+  if (!s || !/^\d{4}-\d{2}-\d{2}$/.test(s)) throw new HttpError(400, "date 需要 YYYY-MM-DD");
+  return s;
+}
+
+const shanghaiDate = (ms: number) =>
+  new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Shanghai", year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date(ms));
+
+const json = (data: unknown, status = 200) =>
+  new Response(JSON.stringify(data), { status, headers: { "Content-Type": "application/json; charset=utf-8" } });

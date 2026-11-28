@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="64" height="24" viewBox="0 0 64 24">
+  <!-- Narrow-body side profile (A320 class), nose pointing right -->
+  <path fill="#FFFFFF" d="M12,13.5 L8,5.5 L12.5,5.5 L18.5,12.2 L46,12.2 C50.5,12.2 54.5,13.6 55.5,15.3 C55.8,15.8 55.5,16.4 54.8,16.5 L49.5,16.8 L15.5,16.8 L10.5,15.5 L12,13.5 Z"/>
+  <!-- Mid-fuselage wing & under-wing engine nacelle -->
+  <path fill="#FFFFFF" d="M27,15.2 L38,15.2 L35,18.2 L29.5,18.2 Z"/>
+  <rect x="33.5" y="16.5" width="7.5" height="3.2" rx="1.4" fill="#FFFFFF"/>
+  <!-- Horizontal tailplane -->
+  <path fill="#FFFFFF" d="M10,14.2 L6,13.5 L6.5,15.2 L12,15.6 Z"/>
+</svg>

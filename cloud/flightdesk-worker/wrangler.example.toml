@@ -1,0 +1,23 @@
+# 复制为 wrangler.toml 后填入你自己的数据库 id
+name = "flightdesk"
+main = "src/index.ts"
+compatibility_date = "2025-06-01"
+
+# 每 5 分钟检查一次；每个航班按距起飞时间自适应决定要不要真的去查
+[triggers]
+crons = ["*/5 * * * *"]
+
+[[d1_databases]]
+binding = "DB"
+database_name = "flightdesk"
+database_id = "<npx wrangler d1 create flightdesk 输出的 id>"
+
+[vars]
+NTFY_SERVER = "https://ntfy.sh"
+POLL_MINUTES = "10"        # 起飞前 4 小时内及飞行中的刷新间隔（每次查询 ¥0.5）
+DAILY_CALL_LIMIT = "150"   # 每天最多调用飞常准次数
+
+# 机密（用 wrangler secret put 设置，不写在这里）：
+#   API_TOKEN       Mac / 安卓 / Gmail 脚本访问用的口令
+#   VARIFLIGHT_KEY  飞常准 API key
+#   NTFY_TOPIC      ntfy 频道名（知道它的人能看到推送，所以当机密存）

@@ -1,0 +1,74 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="360" height="170" viewBox="0 0 360 170">
+  <defs>
+    <linearGradient id="spaceSky" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#14112E"/>
+      <stop offset="35%" stop-color="#3E2A5C"/>
+      <stop offset="68%" stop-color="#9A4E76"/>
+      <stop offset="100%" stop-color="#EE9368"/>
+    </linearGradient>
+    <radialGradient id="terminatorGlow" cx="0.62" cy="0.72" r="0.54">
+      <stop offset="0%" stop-color="#FFF0C4" stop-opacity="0.92"/>
+      <stop offset="30%" stop-color="#FFA96B" stop-opacity="0.55"/>
+      <stop offset="65%" stop-color="#B05782" stop-opacity="0.20"/>
+      <stop offset="100%" stop-color="#14112E" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="earthBody" x1="0" y1="0" x2="1" y2="0.4">
+      <stop offset="0%" stop-color="#111630"/>
+      <stop offset="52%" stop-color="#222347"/>
+      <stop offset="100%" stop-color="#4A324D"/>
+    </linearGradient>
+    <linearGradient id="limbArc" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0%" stop-color="#6D5CAE" stop-opacity="0.35"/>
+      <stop offset="45%" stop-color="#F7A172" stop-opacity="0.88"/>
+      <stop offset="72%" stop-color="#FFE6B3" stop-opacity="0.96"/>
+      <stop offset="100%" stop-color="#F28F6B" stop-opacity="0.45"/>
+    </linearGradient>
+    <linearGradient id="scrimTop" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#060B1A" stop-opacity="0.44"/>
+      <stop offset="100%" stop-color="#060B1A" stop-opacity="0"/>
+    </linearGradient>
+    <linearGradient id="scrimBottom" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#060B1A" stop-opacity="0"/>
+      <stop offset="100%" stop-color="#060B1A" stop-opacity="0.58"/>
+    </linearGradient>
+  </defs>
+
+  <!-- High-altitude dawn sky -->
+  <rect x="0" y="0" width="360" height="170" fill="url(#spaceSky)"/>
+  <rect x="0" y="0" width="360" height="170" fill="url(#terminatorGlow)"/>
+
+  <!-- Upper-stratosphere stars -->
+  <g fill="#FFEED9">
+    <circle cx="42" cy="22" r="0.8" opacity="0.55"/>
+    <circle cx="88" cy="18" r="1.0" opacity="0.65"/>
+    <circle cx="118" cy="34" r="0.8" opacity="0.55"/>
+    <circle cx="148" cy="16" r="1.1" opacity="0.75"/>
+    <circle cx="182" cy="28" r="0.8" opacity="0.55"/>
+    <circle cx="216" cy="18" r="0.9" opacity="0.60"/>
+    <circle cx="250" cy="30" r="0.7" opacity="0.45"/>
+    <circle cx="298" cy="22" r="0.9" opacity="0.50"/>
+    <circle cx="332" cy="34" r="0.7" opacity="0.40"/>
+  </g>
+
+  <!-- Atmospheric outer glow arc above curved Earth -->
+  <path d="M0,140 Q180,82 360,140" fill="none" stroke="url(#limbArc)" stroke-width="14" opacity="0.28"/>
+  <path d="M0,144 Q180,88 360,144" fill="none" stroke="url(#limbArc)" stroke-width="6" opacity="0.62"/>
+
+  <!-- Rising sun glint along the terminator curve -->
+  <ellipse cx="212" cy="117" rx="34" ry="8" fill="#FFF2CC" opacity="0.68" transform="rotate(8 212 117)"/>
+  <circle cx="214" cy="118" r="5" fill="#FFFFFF" opacity="0.92"/>
+
+  <!-- Curved Earth body -->
+  <path d="M0,146 Q180,92 360,146 L360,170 L0,170 Z" fill="url(#earthBody)"/>
+
+  <!-- Crisp atmospheric horizon rim line -->
+  <path d="M0,146 Q180,92 360,146" fill="none" stroke="url(#limbArc)" stroke-width="2.2"/>
+
+  <!-- Subtle curved high-altitude cloud streaks across Earth -->
+  <path d="M96,136 Q180,112 264,138" fill="none" stroke="#FFC8A2" stroke-width="2" opacity="0.24" stroke-linecap="round"/>
+  <path d="M126,144 Q186,126 248,144" fill="none" stroke="#E0B4D6" stroke-width="1.5" opacity="0.18" stroke-linecap="round"/>
+
+  <!-- Top & bottom contrast scrims -->
+  <rect x="0" y="0" width="360" height="58" fill="url(#scrimTop)"/>
+  <rect x="0" y="108" width="360" height="62" fill="url(#scrimBottom)"/>
+</svg>

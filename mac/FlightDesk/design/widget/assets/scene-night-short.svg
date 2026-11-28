@@ -1,0 +1,113 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="360" height="170" viewBox="0 0 360 170">
+  <defs>
+    <linearGradient id="sky" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#050918"/>
+      <stop offset="45%" stop-color="#0E1C40"/>
+      <stop offset="82%" stop-color="#19305C"/>
+      <stop offset="100%" stop-color="#223F73"/>
+    </linearGradient>
+    <radialGradient id="moonGlow" cx="0.62" cy="0.30" r="0.34">
+      <stop offset="0%" stop-color="#CFE4FF" stop-opacity="0.36"/>
+      <stop offset="45%" stop-color="#60A5FA" stop-opacity="0.12"/>
+      <stop offset="100%" stop-color="#0E1C40" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="cityGlow" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#F59E0B" stop-opacity="0"/>
+      <stop offset="100%" stop-color="#F59E0B" stop-opacity="0.22"/>
+    </linearGradient>
+    <linearGradient id="mtnFar" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#132447"/>
+      <stop offset="100%" stop-color="#091329"/>
+    </linearGradient>
+    <linearGradient id="mtnNear" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#0A1429"/>
+      <stop offset="100%" stop-color="#050914"/>
+    </linearGradient>
+    <linearGradient id="scrimTop" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#040712" stop-opacity="0.32"/>
+      <stop offset="100%" stop-color="#040712" stop-opacity="0"/>
+    </linearGradient>
+    <linearGradient id="scrimBottom" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#040712" stop-opacity="0"/>
+      <stop offset="100%" stop-color="#040712" stop-opacity="0.54"/>
+    </linearGradient>
+  </defs>
+
+  <!-- Night sky -->
+  <rect x="0" y="0" width="360" height="170" fill="url(#sky)"/>
+  <rect x="0" y="0" width="360" height="170" fill="url(#moonGlow)"/>
+
+  <!-- Starfield -->
+  <g fill="#E8F1FF">
+    <circle cx="28" cy="24" r="0.9" opacity="0.65"/>
+    <circle cx="62" cy="44" r="0.7" opacity="0.50"/>
+    <circle cx="98" cy="18" r="1.1" opacity="0.80"/>
+    <circle cx="116" cy="52" r="0.8" opacity="0.60"/>
+    <circle cx="136" cy="28" r="1.2" opacity="0.90"/>
+    <circle cx="158" cy="16" r="0.7" opacity="0.55"/>
+    <circle cx="172" cy="46" r="0.9" opacity="0.70"/>
+    <circle cx="192" cy="22" r="1.1" opacity="0.85"/>
+    <circle cx="210" cy="64" r="0.7" opacity="0.50"/>
+    <circle cx="248" cy="26" r="1.0" opacity="0.75"/>
+    <circle cx="264" cy="58" r="0.8" opacity="0.60"/>
+    <circle cx="294" cy="20" r="1.1" opacity="0.75"/>
+    <circle cx="326" cy="40" r="0.8" opacity="0.55"/>
+    <circle cx="342" cy="18" r="0.9" opacity="0.65"/>
+    <circle cx="144" cy="74" r="0.7" opacity="0.45"/>
+    <circle cx="236" cy="78" r="0.7" opacity="0.45"/>
+  </g>
+  <!-- Twinkling 4-point star -->
+  <path d="M136,24 L137,27 L140,28 L137,29 L136,32 L135,29 L132,28 L135,27 Z" fill="#FFFFFF" opacity="0.88"/>
+
+  <!-- Subtle crescent moon in center-right safe zone -->
+  <path d="M224,42 A9,9 0 1,0 232,56 A7,7 0 1,1 224,42 Z" fill="#E6F0FF" opacity="0.90"/>
+
+  <!-- Night clouds -->
+  <g fill="#1E3666" opacity="0.48">
+    <path d="M98,104 C110,96 128,97 138,103 C148,99 164,101 170,108 L92,108 Z"/>
+    <path d="M206,100 C218,92 236,93 246,99 C256,95 270,98 276,104 L200,104 Z"/>
+  </g>
+
+  <!-- Subtle warm horizon city glow -->
+  <rect x="110" y="114" width="140" height="30" fill="url(#cityGlow)"/>
+
+  <!-- Far mountain ridge -->
+  <path d="M0,136 L40,126 L84,132 L124,122 L160,130 L196,122 L234,129 L272,122 L314,130 L360,125 L360,170 L0,170 Z" fill="url(#mtnFar)"/>
+
+  <!-- Near ridge -->
+  <path d="M0,145 L58,139 L106,143 L146,136 L186,142 L232,137 L288,142 L360,139 L360,170 L0,170 Z" fill="url(#mtnNear)"/>
+
+  <!-- City & airport skyline with tiny amber window/runway lights -->
+  <g fill="#050914">
+    <rect x="147" y="133" width="6" height="13"/>
+    <rect x="155" y="129" width="5" height="17"/>
+    <rect x="162" y="135" width="7" height="11"/>
+    <rect x="175" y="127" width="3" height="19"/>
+    <polygon points="172,127 181,127 179,124 174,124"/>
+    <rect x="187" y="134" width="8" height="12"/>
+    <rect x="197" y="131" width="5" height="15"/>
+    <rect x="204" y="136" width="6" height="10"/>
+  </g>
+  <g fill="#FCD34D" opacity="0.88">
+    <circle cx="176.5" cy="123" r="1.2"/>
+    <rect x="149" y="136" width="1.5" height="1.5"/>
+    <rect x="156.5" y="132" width="1.5" height="1.5"/>
+    <rect x="156.5" y="136" width="1.5" height="1.5"/>
+    <rect x="164" y="138" width="1.5" height="1.5"/>
+    <rect x="189" y="137" width="1.5" height="1.5"/>
+    <rect x="192" y="139" width="1.5" height="1.5"/>
+    <rect x="199" y="134" width="1.5" height="1.5"/>
+    <rect x="206" y="139" width="1.5" height="1.5"/>
+  </g>
+  <!-- Subtle runway beacon dots -->
+  <g fill="#38BDF8" opacity="0.70">
+    <circle cx="128" cy="143" r="1"/>
+    <circle cx="136" cy="143" r="1"/>
+    <circle cx="222" cy="143" r="1"/>
+    <circle cx="230" cy="143" r="1"/>
+  </g>
+
+  <!-- Top & bottom contrast scrims -->
+  <rect x="0" y="0" width="360" height="58" fill="url(#scrimTop)"/>
+  <rect x="0" y="108" width="360" height="62" fill="url(#scrimBottom)"/>
+</svg>

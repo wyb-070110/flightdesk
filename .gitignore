@@ -1,0 +1,15 @@
+# 机密：口令、推送频道、本地部署配置
+ntfy-topic.txt
+cloud/api-token.txt
+**/.dev.vars
+cloud/flightdesk-worker/wrangler.toml
+
+# 构建产物和依赖
+**/node_modules/
+**/.wrangler/
+mac/FlightDesk/.build/
+mac/FlightDesk/dist/
+.DS_Store
+
+# 给 Gemini 的临时任务说明
+mac/task-*.md

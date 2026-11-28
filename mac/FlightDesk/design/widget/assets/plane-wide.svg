@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="64" height="24" viewBox="0 0 64 24">
+  <!-- Wide-body side profile (A350 class), longer sleek fuselage, nose pointing right -->
+  <path fill="#FFFFFF" d="M9.5,12.8 L3.5,3.8 L9,3.8 L17,11.2 L50.5,11.2 C55.8,11.2 60.2,12.8 61.5,14.8 C61.8,15.3 61.4,16.0 60.5,16.2 L54.5,16.6 L13.5,16.6 L7,15.2 L9.5,12.8 Z"/>
+  <!-- Swept wide-body wing root & large turbofan nacelle -->
+  <path fill="#FFFFFF" d="M25,14.6 L41,14.6 L36.5,18.4 L28,18.4 Z"/>
+  <rect x="34.5" y="16.2" width="10" height="4.2" rx="1.9" fill="#FFFFFF"/>
+  <!-- Swept horizontal stabilizer -->
+  <path fill="#FFFFFF" d="M7.5,13.8 L2.5,12.6 L3.2,14.6 L10.5,15.2 Z"/>
+  <!-- Subtle cockpit visor notch accent via wingtip crest -->
+  <path fill="#FFFFFF" d="M27,11.2 L31.5,9.6 L34.5,11.2 Z" opacity="0.85"/>
+</svg>

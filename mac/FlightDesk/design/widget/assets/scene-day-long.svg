@@ -1,0 +1,63 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="360" height="170" viewBox="0 0 360 170">
+  <defs>
+    <linearGradient id="stratSky" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#0B3B78"/>
+      <stop offset="40%" stop-color="#1B6EB5"/>
+      <stop offset="78%" stop-color="#58B4E3"/>
+      <stop offset="100%" stop-color="#BCE8FA"/>
+    </linearGradient>
+    <radialGradient id="highSun" cx="0.52" cy="0.58" r="0.52">
+      <stop offset="0%" stop-color="#FFFFFF" stop-opacity="0.62"/>
+      <stop offset="40%" stop-color="#AEE4FF" stop-opacity="0.28"/>
+      <stop offset="100%" stop-color="#1B6EB5" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="earthDay" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#1E629E"/>
+      <stop offset="55%" stop-color="#134273"/>
+      <stop offset="100%" stop-color="#0A274A"/>
+    </linearGradient>
+    <linearGradient id="atmoRim" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0%" stop-color="#7DD3FC" stop-opacity="0.55"/>
+      <stop offset="50%" stop-color="#FFFFFF" stop-opacity="0.95"/>
+      <stop offset="100%" stop-color="#7DD3FC" stop-opacity="0.55"/>
+    </linearGradient>
+    <linearGradient id="scrimTop" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#060B1A" stop-opacity="0.50"/>
+      <stop offset="100%" stop-color="#060B1A" stop-opacity="0"/>
+    </linearGradient>
+    <linearGradient id="scrimBottom" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#060B1A" stop-opacity="0"/>
+      <stop offset="100%" stop-color="#060B1A" stop-opacity="0.62"/>
+    </linearGradient>
+  </defs>
+
+  <!-- Stratospheric blue sky -->
+  <rect x="0" y="0" width="360" height="170" fill="url(#stratSky)"/>
+  <rect x="0" y="0" width="360" height="170" fill="url(#highSun)"/>
+
+  <!-- Atmospheric glow above curved Earth limb -->
+  <path d="M0,140 Q180,82 360,140" fill="none" stroke="#9CE0FF" stroke-width="16" opacity="0.34"/>
+  <path d="M0,144 Q180,88 360,144" fill="none" stroke="url(#atmoRim)" stroke-width="6" opacity="0.72"/>
+
+  <!-- High-altitude wispy cirrus bands -->
+  <g fill="none" stroke="#FFFFFF" stroke-linecap="round">
+    <path d="M84,82 Q150,70 218,78" stroke-width="2.2" opacity="0.36"/>
+    <path d="M142,90 Q210,79 278,92" stroke-width="1.6" opacity="0.28"/>
+    <path d="M22,94 Q70,86 116,92" stroke-width="1.5" opacity="0.24"/>
+  </g>
+
+  <!-- Curved Earth globe -->
+  <path d="M0,146 Q180,92 360,146 L360,170 L0,170 Z" fill="url(#earthDay)"/>
+
+  <!-- Bright azure-white orbital horizon line -->
+  <path d="M0,146 Q180,92 360,146" fill="none" stroke="url(#atmoRim)" stroke-width="2.4"/>
+
+  <!-- Orbital cloud swirls & ocean sheen on curved Earth -->
+  <path d="M72,140 Q180,104 288,140" fill="none" stroke="#E0F4FF" stroke-width="3" opacity="0.36" stroke-linecap="round"/>
+  <path d="M118,142 Q180,122 246,142" fill="none" stroke="#FFFFFF" stroke-width="2" opacity="0.26" stroke-linecap="round"/>
+  <path d="M148,150 Q186,138 224,149" fill="none" stroke="#BAE6FD" stroke-width="1.8" opacity="0.22" stroke-linecap="round"/>
+
+  <!-- Top & bottom contrast scrims -->
+  <rect x="0" y="0" width="360" height="60" fill="url(#scrimTop)"/>
+  <rect x="0" y="106" width="360" height="64" fill="url(#scrimBottom)"/>
+</svg>
