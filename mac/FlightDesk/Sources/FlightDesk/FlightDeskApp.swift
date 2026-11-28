@@ -16,9 +16,11 @@ struct FlightDeskApp: App {
         WindowGroup("FlightDesk", id: "main") {
             ContentView()
                 .environment(store)
-                .frame(minWidth: 900, minHeight: 600)
+                .frame(minWidth: 940, minHeight: 620)
         }
-        .defaultSize(width: 1100, height: 760)
+        .windowStyle(.automatic)
+        .windowToolbarStyle(.unified(showsTitle: false))
+        .defaultSize(width: 1140, height: 780)
 
         MenuBarExtra {
             MenuBarView()

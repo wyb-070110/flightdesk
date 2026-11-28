@@ -4,19 +4,34 @@ struct ContentView: View {
     @Environment(FlightStore.self) private var store
 
     @State private var selectedFlightID: String?
+    @State private var didAutoSelect = false
 
     var body: some View {
         NavigationSplitView {
             sidebarContent
-                .navigationSplitViewColumnWidth(min: 250, ideal: 280, max: 360)
+                .navigationSplitViewColumnWidth(min: 280, ideal: 310, max: 380)
         } detail: {
-            if let flightID = selectedFlightID {
-                FlightDetailView(flightID: flightID)
-            } else {
-                SearchView()
+            ZStack {
+                MacAtmosphericBackdrop()
+                if let flightID = selectedFlightID {
+                    FlightDetailView(flightID: flightID)
+                } else {
+                    SearchView()
+                }
             }
         }
+        .navigationSplitViewStyle(.balanced)
+        .onAppear { autoSelectIfNeeded() }
+        .onChange(of: store.upcoming.map(\.id)) { _, _ in autoSelectIfNeeded() }
         .toolbar {
+            ToolbarItem(placement: .automatic) {
+                Button {
+                    selectedFlightID = nil
+                } label: {
+                    Label("查航班", systemImage: "magnifyingglass")
+                }
+                .help("按航班号或航线查询新航班")
+            }
             ToolbarItem(placement: .automatic) {
                 Button {
                     Task {
@@ -36,6 +51,14 @@ struct ContentView: View {
         }
     }
 
+    private func autoSelectIfNeeded() {
+        guard !didAutoSelect else { return }
+        if selectedFlightID == nil, let first = store.upcoming.first {
+            selectedFlightID = first.id
+            didAutoSelect = true
+        }
+    }
+
     private var sidebarContent: some View {
         VStack(spacing: 0) {
             if store.isUsingDemo {
@@ -44,43 +67,29 @@ struct ContentView: View {
                         .foregroundStyle(.orange)
                         .font(.caption)
                         .padding(.top, 1)
-                    Text("演示数据 · 在设置里填入飞常准 API key 后显示真实航班")
+                    Text("演示数据 · 在设置里连接云端后显示真实航班")
                         .font(.caption)
                         .foregroundStyle(.secondary)
                         .fixedSize(horizontal: false, vertical: true)
                 }
                 .padding(10)
                 .frame(maxWidth: .infinity, alignment: .leading)
-                .background(Color.orange.opacity(0.1))
-
-                Divider()
+                .background(Color.orange.opacity(0.10), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+                .padding(.horizontal, 12)
+                .padding(.top, 8)
             }
-
-            Button {
-                selectedFlightID = nil
-            } label: {
-                HStack {
-                    Text("＋ 查航班")
-                        .font(.subheadline.weight(.semibold))
-                    Spacer()
-                }
-                .padding(.vertical, 4)
-            }
-            .buttonStyle(.borderedProminent)
-            .padding(12)
-
-            Divider()
 
             if !mail.pending.isEmpty {
                 mailSection
-                Divider()
+                    .padding(.horizontal, 12)
+                    .padding(.top, 10)
             }
 
             if store.upcoming.isEmpty {
                 ContentUnavailableView(
                     "暂无关注航班",
                     systemImage: "airplane",
-                    description: Text("点击上方「＋ 查航班」搜索并关注航班")
+                    description: Text("点击顶部「查航班」搜索并关注行程")
                 )
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
             } else {
@@ -91,21 +100,24 @@ struct ContentView: View {
                             HStack(spacing: 6) {
                                 Image(systemName: "arrow.triangle.branch")
                                     .font(.caption2)
-                                Text("\(transfer.titleText) · \(transfer.airportLabel) \(transfer.durationText)")
-                                    .font(.caption2.weight(.medium))
+                                Text("\(transfer.airportLabel)中转 · \(transfer.durationText)")
+                                    .font(.caption2.weight(.semibold).monospacedDigit())
                                     .lineLimit(1)
                                 Spacer()
                                 Text(transfer.urgency.label)
-                                    .font(.caption2.weight(.semibold))
+                                    .font(.caption2.weight(.bold))
                             }
                             .foregroundStyle(transfer.urgency.color)
-                            .padding(.horizontal, 8)
-                            .padding(.vertical, 4)
-                            .background(transfer.urgency.color.opacity(0.12), in: RoundedRectangle(cornerRadius: 8))
+                            .padding(.horizontal, 10)
+                            .padding(.vertical, 6)
+                            .background(transfer.urgency.color.opacity(0.13), in: Capsule())
                             .listRowSeparator(.hidden)
+                            .listRowInsets(EdgeInsets(top: 2, leading: 10, bottom: 2, trailing: 10))
                         }
+
                         sidebarRow(watched)
                             .tag(watched.id)
+                            .listRowInsets(EdgeInsets(top: 5, leading: 10, bottom: 5, trailing: 10))
                             .contextMenu {
                                 Button("刷新") {
                                     Task {
@@ -123,6 +135,24 @@ struct ContentView: View {
                 }
                 .listStyle(.sidebar)
             }
+
+            // 侧栏底部同步状态条
+            HStack(spacing: 6) {
+                Circle()
+                    .fill(store.isCloud ? Color.green : Color.secondary)
+                    .frame(width: 6, height: 6)
+                Text(store.lastRefresh.map { "上次同步 \(TimeFmt.relative($0))" } ?? "等待同步")
+                    .font(.caption2.monospacedDigit())
+                    .foregroundStyle(.secondary)
+                Spacer()
+                if let status = store.cloudStatus {
+                    Text("\(status.callsToday)/\(status.dailyCallLimit)")
+                        .font(.caption2.monospacedDigit())
+                        .foregroundStyle(.tertiary)
+                }
+            }
+            .padding(.horizontal, 14)
+            .padding(.vertical, 10)
         }
     }
 
@@ -156,7 +186,7 @@ struct ContentView: View {
         }
         .padding(12)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(Color.accentColor.opacity(0.06))
+        .background(Color.accentColor.opacity(0.08), in: RoundedRectangle(cornerRadius: 14, style: .continuous))
     }
 
     private func mailRow(_ f: MailFlight) -> some View {
@@ -195,36 +225,48 @@ struct ContentView: View {
             .disabled(busy)
         }
         .padding(8)
-        .background(Color(nsColor: .controlBackgroundColor).opacity(0.6), in: RoundedRectangle(cornerRadius: 8, style: .continuous))
+        .background(.ultraThinMaterial, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
     }
 
     private func sidebarRow(_ watched: WatchedFlight) -> some View {
         let flight = watched.flight
-        return VStack(alignment: .leading, spacing: 5) {
+        return VStack(alignment: .leading, spacing: 6) {
             HStack(spacing: 6) {
                 Text(flight.flightNo)
-                    .font(.headline.monospacedDigit())
-
+                    .font(.headline.weight(.bold).monospacedDigit())
+                CategoryBadge(category: flight.category, compact: true)
                 Spacer(minLength: 4)
-
                 PhaseBadge(phase: flight.phase, compact: true)
             }
 
-            HStack(spacing: 4) {
-                Text("\(flight.origin.displayName) → \(flight.destination.displayName)")
-                    .font(.subheadline)
-                    .foregroundStyle(.primary)
-                    .lineLimit(1)
-
-                Spacer(minLength: 4)
-
-                Text("\(TimeFmt.md(flight.departure.planned ?? flight.departure.best, flight.origin.timeZone)) \(TimeFmt.hm(flight.departure.best, flight.origin.timeZone, relativeTo: flight.departure.planned, flight.origin.timeZone))")
-                    .font(.subheadline.weight(.medium).monospacedDigit())
+            HStack(alignment: .firstTextBaseline, spacing: 5) {
+                Text(flight.origin.code)
+                    .font(.subheadline.weight(.bold).monospacedDigit())
+                Text("→")
+                    .font(.caption2)
+                    .foregroundStyle(.tertiary)
+                Text(flight.destination.code)
+                    .font(.subheadline.weight(.bold).monospacedDigit())
+                Text("\(flight.origin.displayName) · \(flight.destination.displayName)")
+                    .font(.caption)
                     .foregroundStyle(.secondary)
+                    .lineLimit(1)
             }
 
-            if let delay = flight.departureDelayMinutes, delay > 0 {
-                DelayBadge(minutes: delay, compact: true)
+            HStack(spacing: 6) {
+                Text(TimeFmt.dateLabel(flight.departure.planned ?? flight.departure.best, flight.origin.timeZone))
+                    .font(.caption.monospacedDigit())
+                    .foregroundStyle(.secondary)
+                Text(TimeFmt.hm(flight.departure.best, flight.origin.timeZone))
+                    .font(.caption.weight(.semibold).monospacedDigit())
+                Text("→")
+                    .font(.caption2)
+                    .foregroundStyle(.tertiary)
+                Text(TimeFmt.hm(flight.arrival.best, flight.destination.timeZone,
+                                relativeTo: flight.departure.planned, flight.origin.timeZone))
+                    .font(.caption.weight(.semibold).monospacedDigit())
+                Spacer(minLength: 4)
+                DelayBadge(minutes: flight.departureDelayMinutes, compact: true)
             }
         }
         .padding(.vertical, 4)

@@ -28,6 +28,11 @@ struct FlightDetailView: View {
                         previousFlightCard(w.flight.previous)
                         FlightMapView(flight: w.flight, track: w.track)
                             .frame(height: 320)
+                            .clipShape(RoundedRectangle(cornerRadius: 22, style: .continuous))
+                            .overlay(
+                                RoundedRectangle(cornerRadius: 22, style: .continuous)
+                                    .strokeBorder(Color.white.opacity(0.20), lineWidth: 0.75)
+                            )
                         weatherCard(w.flight)
                         footerSection(w)
                     }
@@ -62,9 +67,10 @@ struct FlightDetailView: View {
 
             HStack(alignment: .firstTextBaseline, spacing: 10) {
                 Text(flight.flightNo)
-                    .font(.system(size: 30, weight: .bold, design: .rounded))
+                    .font(.system(size: 34, weight: .bold, design: .rounded))
                     .monospacedDigit()
 
+                CategoryBadge(category: flight.category)
                 PhaseBadge(phase: flight.phase)
 
                 DelayBadge(minutes: displayDelayMinutes(for: flight))
@@ -72,15 +78,18 @@ struct FlightDetailView: View {
                 Spacer()
 
                 Text(flight.date)
-                    .font(.subheadline.monospacedDigit())
+                    .font(.subheadline.weight(.medium).monospacedDigit())
                     .foregroundStyle(.secondary)
+                    .padding(.horizontal, 10)
+                    .padding(.vertical, 4)
+                    .background(.ultraThinMaterial, in: Capsule())
             }
 
             HStack(spacing: 8) {
                 if let airline = nonEmpty(flight.airline) {
                     Text(airline)
                 }
-                if let airline = nonEmpty(flight.airline), let aircraft = nonEmpty(flight.aircraftType) {
+                if nonEmpty(flight.airline) != nil, let aircraft = nonEmpty(flight.aircraftType) {
                     Text("·")
                         .foregroundStyle(.tertiary)
                     Text(aircraft)

@@ -9,13 +9,11 @@ APP="dist/FlightDesk.app"
 rm -rf "$APP"; mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources" "$APP/Contents/PlugIns"
 cp "$BIN" "$APP/Contents/MacOS/FlightDesk"
 
-# 复制应用图标、全球机场离线库及 SwiftPM 资源包
+# 复制应用图标、全球机场离线库、双模式氛围背景及 SwiftPM 资源包
 if [ -f "Support/AppIcon.icns" ]; then
   cp "Support/AppIcon.icns" "$APP/Contents/Resources/AppIcon.icns"
 fi
-if [ -f "Sources/FlightDesk/Resources/airports.json" ]; then
-  cp "Sources/FlightDesk/Resources/airports.json" "$APP/Contents/Resources/airports.json"
-fi
+cp Sources/FlightDesk/Resources/airports.json Sources/FlightDesk/Resources/bg_app_light.jpg Sources/FlightDesk/Resources/bg_app_dark.jpg "$APP/Contents/Resources/" 2>/dev/null || true
 if [ -d "$BIN_DIR/FlightDesk_FlightDesk.bundle" ]; then
   cp -R "$BIN_DIR/FlightDesk_FlightDesk.bundle" "$APP/Contents/Resources/"
 fi
