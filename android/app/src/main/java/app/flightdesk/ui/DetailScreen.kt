@@ -330,11 +330,13 @@ fun DetailScreen(
                 Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                     AirportWeatherCard(
                         airport = flight.origin,
+                        flightDate = flight.date,
                         label = "出发地天气",
                         state = originWeather,
                     )
                     AirportWeatherCard(
                         airport = flight.destination,
+                        flightDate = flight.date,
                         label = "目的地天气",
                         state = destWeather,
                     )
@@ -807,10 +809,15 @@ private sealed interface WeatherState {
 @Composable
 private fun AirportWeatherCard(
     airport: AirportRef,
+    flightDate: String,
     label: String,
     state: WeatherState,
 ) {
     val scheme = MaterialTheme.colorScheme
+    val isFallbackToday = state is WeatherState.Loaded &&
+        state.days.isNotEmpty() &&
+        state.days.none { it.date.startsWith(flightDate) }
+
     Surface(
         modifier = Modifier.fillMaxWidth(),
         shape = RoundedCornerShape(24.dp),
@@ -835,7 +842,16 @@ private fun AirportWeatherCard(
                     style = MaterialTheme.typography.titleSmall,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f, fill = false),
                 )
+                if (isFallbackToday) {
+                    Text(
+                        text = "距出行较远 · 显示今日天气",
+                        color = scheme.outline,
+                        style = MaterialTheme.typography.labelSmall,
+                        maxLines = 1,
+                    )
+                }
             }
 
             when (state) {

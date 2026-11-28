@@ -78,6 +78,9 @@ object Airports {
         "HAK" to Airport("HAK", "海口美兰", 19.935, 110.459, "Asia/Shanghai", "CN", "AS"),
         "DAT" to Airport("DAT", "大同云冈", 40.060, 113.482, "Asia/Shanghai", "CN", "AS"),
         "HKG" to Airport("HKG", "香港", 22.308, 113.918, "Asia/Hong_Kong", "HK", "AS"),
+        "NRT" to Airport("NRT", "东京成田", 35.765, 140.386, "Asia/Tokyo", "JP", "AS"),
+        "LHR" to Airport("LHR", "伦敦希思罗", 51.471, -0.453, "Europe/London", "GB", "EU"),
         "AKL" to Airport("AKL", "奥克兰", -37.008, 174.792, "Pacific/Auckland", "NZ", "OC"),
+        "ZQN" to Airport("ZQN", "皇后镇", -45.021, 168.739, "Pacific/Auckland", "NZ", "OC"),
     )
 }
