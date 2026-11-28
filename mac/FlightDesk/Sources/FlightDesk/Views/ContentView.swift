@@ -294,6 +294,7 @@ struct ContentView: View {
                     Text(flight.flightNo)
                         .font(.headline.weight(.bold).monospacedDigit())
                         .foregroundStyle(.primary)
+                    AirlineBadge(flightNo: flight.flightNo, size: 15)
                     CategoryBadge(category: flight.category, compact: true)
                     Spacer(minLength: 4)
                     PhaseBadge(phase: flight.phase, compact: true)

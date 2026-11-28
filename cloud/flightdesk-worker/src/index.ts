@@ -9,6 +9,7 @@ import {
 import { parseServiceAccount, accessToken, sendToDevice, type FcmMessage } from "./fcm";
 import { airportPlace, fetchForecast, type Place } from "./weather";
 import { resolvePlace } from "./places";
+import { brandRoute } from "./brands";
 
 type D1Database = any;
 
@@ -54,6 +55,9 @@ async function route(req: Request, env: Env): Promise<Response> {
   const url = new URL(req.url);
   const path = url.pathname.replace(/\/+$/, "");
   if (path === "" || path === "/health") return json({ ok: true, service: "flightdesk" });
+  // 航司标志 / 联盟：公开、可缓存，不需要口令
+  const brand = await brandRoute(path);
+  if (brand) return brand;
   if (!path.startsWith("/api/")) throw new HttpError(404, "not found");
   authorize(req, url, env);
 

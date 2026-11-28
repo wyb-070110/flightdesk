@@ -7,6 +7,8 @@ import android.graphics.DashPathEffect
 import android.graphics.Matrix
 import android.graphics.Paint
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.TextUnit
@@ -51,6 +53,7 @@ import androidx.glance.text.TextStyle
 import androidx.glance.unit.ColorProvider
 import app.flightdesk.MainActivity
 import app.flightdesk.R
+import app.flightdesk.data.AirlineBrands
 import app.flightdesk.data.Flight
 import app.flightdesk.data.FlightRepo
 import app.flightdesk.data.Phase
@@ -70,9 +73,18 @@ class FlightWidget : GlanceAppWidget() {
 
     override suspend fun provideGlance(context: Context, id: GlanceId) {
         FlightRepo.init(context)
+        // 先在后台把要显示的航司 / 联盟小图标准备好（Glance 组合里不能做 I/O）
+        val list = FlightRepo.watched.value
+        val px = (14 * context.resources.displayMetrics.density).toInt()
+        val brands = list.map { it.flight.flightNo }.distinctBy { AirlineBrands.code(it) }.take(6).associate { no ->
+            val alliance = runCatching { AirlineBrands.alliance(context, no) }.getOrNull()
+            AirlineBrands.code(no) to (runCatching { AirlineBrands.airlineIcon(context, no, px) }.getOrNull() to
+                alliance?.let { runCatching { AirlineBrands.allianceIcon(context, it.first, px) }.getOrNull() })
+        }
         provideContent {
-            val list = FlightRepo.watched.value
-            WidgetContent(list)
+            CompositionLocalProvider(LocalBrands provides brands) {
+                WidgetContent(FlightRepo.watched.value)
+            }
         }
     }
 
@@ -221,6 +233,13 @@ private fun Header(f: Flight, showAirline: Boolean) {
         if (showAirline && airline != null) {
             Spacer(GlanceModifier.width(6.dp))
             Text(airline, style = style(W.Secondary, 11.sp), maxLines = 1)
+        }
+        // 航司标志 + 联盟图标（白色圆角底，已在 provideGlance 里画好）
+        LocalBrands.current[AirlineBrands.code(f.flightNo)]?.let { (logo, alliance) ->
+            listOfNotNull(logo, if (showAirline) alliance else null).forEach { bmp ->
+                Spacer(GlanceModifier.width(4.dp))
+                Image(ImageProvider(bmp), null, GlanceModifier.size(14.dp))
+            }
         }
         Spacer(GlanceModifier.width(6.dp))
         Chip(f.routeKind.label, W.Primary, W.categoryBg(f.routeKind))
@@ -429,3 +448,6 @@ internal fun shortAirline(name: String?): String? {
         else -> n
     }
 }
+
+/** 航司二字码 → (航司小图标, 联盟小图标) */
+private val LocalBrands = staticCompositionLocalOf<Map<String, Pair<android.graphics.Bitmap?, android.graphics.Bitmap?>>> { emptyMap() }

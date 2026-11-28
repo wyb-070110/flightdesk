@@ -202,6 +202,7 @@ fun FlightCard(
                         modifier = Modifier.weight(1f, fill = false),
                     )
                 }
+                AirlineBadge(flight.flightNo)
                 RouteBadge(flight.routeKind)
                 Spacer(Modifier.weight(1f))
                 PhaseBadge(flight.phase)

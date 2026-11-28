@@ -797,6 +797,7 @@ private fun SearchResultCard(
                             modifier = Modifier.weight(1f, fill = false),
                         )
                     }
+                    AirlineBadge(flight.flightNo)
                 }
 
                 Row(

@@ -86,6 +86,7 @@ struct FlightDetailView: View {
                 if let airline = nonEmpty(flight.airline) {
                     Text(airline)
                 }
+                AirlineBadge(flightNo: flight.flightNo, showAllianceName: true, size: 18)
                 if nonEmpty(flight.airline) != nil, let aircraft = nonEmpty(flight.aircraftType) {
                     Text("·")
                         .foregroundStyle(.tertiary)

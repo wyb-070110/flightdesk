@@ -417,6 +417,7 @@ private fun FlightHeader(flight: Flight) {
                     modifier = Modifier.weight(1f, fill = false),
                 )
             }
+            AirlineBadge(flight.flightNo, showAllianceName = true, size = 18.dp)
             RouteBadge(flight.routeKind)
             DelayBadge(flight.departure.delayMinutes)
         }

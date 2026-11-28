@@ -192,6 +192,7 @@ struct SearchView: View {
                                 .font(.subheadline)
                                 .foregroundStyle(.secondary)
                         }
+                        AirlineBadge(flightNo: flight.flightNo)
 
                         PhaseBadge(phase: flight.phase, compact: true)
                         DelayBadge(minutes: flight.departureDelayMinutes, compact: true)
