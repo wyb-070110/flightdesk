@@ -4,6 +4,8 @@ struct ContentView: View {
     @Environment(FlightStore.self) private var store
     @Environment(\.colorScheme) private var colorScheme
 
+    var onSelectionChange: ((String?) -> Void)? = nil
+
     @State private var selectedFlightID: String?
     @State private var didAutoSelect = false
 
@@ -38,18 +40,20 @@ struct ContentView: View {
             sidebarContent
                 .navigationSplitViewColumnWidth(min: 288, ideal: 316, max: 380)
         } detail: {
-            ZStack {
-                MacAtmosphericBackdrop()
+            Group {
                 if let flightID = selectedFlightID {
                     FlightDetailView(flightID: flightID)
                 } else {
                     SearchView()
                 }
             }
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+            .background { MacAtmosphericBackdrop() }
         }
         .navigationSplitViewStyle(.balanced)
         .onAppear { autoSelectIfNeeded() }
         .onChange(of: store.upcoming.map(\.id)) { _, _ in autoSelectIfNeeded() }
+        .onChange(of: selectedFlightID) { _, newValue in onSelectionChange?(newValue) }
         .toolbar {
             ToolbarItem(placement: .automatic) {
                 Button {
@@ -120,8 +124,8 @@ struct ContentView: View {
                 )
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
             } else {
-                ScrollView {
-                    LazyVStack(spacing: 14) {
+                ScrollView(.vertical, showsIndicators: true) {
+                    VStack(spacing: 14) {
                         ForEach(journeyGroups) { group in
                             // 同一中转行程内 spacing = 0，使独立中转小条上下紧贴两张行程卡且比例恒定
                             VStack(spacing: 0) {
@@ -136,7 +140,9 @@ struct ContentView: View {
                     }
                     .padding(.horizontal, 12)
                     .padding(.vertical, 10)
+                    .frame(maxWidth: .infinity)
                 }
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
             }
 
             // 侧栏底部同步状态条
@@ -298,9 +304,8 @@ struct ContentView: View {
                     lineWidth: isSelected ? 1.5 : 0.75
                 )
             }
-            .contentShape(shape)
         }
-        .buttonStyle(.plain)
+        .buttonStyle(SidebarCardButtonStyle(shape: shape))
         .contextMenu {
             Button("刷新") {
                 Task {
@@ -314,5 +319,15 @@ struct ContentView: View {
                 store.unwatch(watched.id)
             }
         }
+    }
+}
+
+private struct SidebarCardButtonStyle: ButtonStyle {
+    let shape: RoundedRectangle
+
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .opacity(configuration.isPressed ? 0.82 : 1.0)
+            .contentShape(shape)
     }
 }

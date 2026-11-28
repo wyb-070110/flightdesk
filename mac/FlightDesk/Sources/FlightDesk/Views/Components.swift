@@ -64,7 +64,7 @@ enum TimeFmt {
     }
 }
 
-// MARK: - macOS 27 氛围画布背景（浅色晴空云海 / 深色大圆航图）
+// MARK: - macOS 27 氛围画布背景（严格用 GeometryReader 限制尺寸，绝不撑破外层 ScrollView）
 
 struct MacAtmosphericBackdrop: View {
     @Environment(\.colorScheme) private var colorScheme
@@ -82,33 +82,37 @@ struct MacAtmosphericBackdrop: View {
     }
 
     var body: some View {
-        ZStack {
-            Color(nsColor: .windowBackgroundColor)
+        GeometryReader { geo in
+            ZStack {
+                Color(nsColor: .windowBackgroundColor)
 
-            if let nsImage = image {
-                Image(nsImage: nsImage)
-                    .resizable()
-                    .scaledToFill()
-                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
-                    .clipped()
-                    .opacity(colorScheme == .dark ? 0.85 : 0.72)
+                if let nsImage = image {
+                    Image(nsImage: nsImage)
+                        .resizable()
+                        .scaledToFill()
+                        .frame(width: geo.size.width, height: geo.size.height, alignment: .top)
+                        .clipped()
+                        .opacity(colorScheme == .dark ? 0.85 : 0.72)
+                }
+
+                LinearGradient(
+                    stops: colorScheme == .dark ? [
+                        .init(color: Color.clear, location: 0.0),
+                        .init(color: Color.black.opacity(0.28), location: 0.55),
+                        .init(color: Color(nsColor: .windowBackgroundColor).opacity(0.92), location: 1.0),
+                    ] : [
+                        .init(color: Color.white.opacity(0.10), location: 0.0),
+                        .init(color: Color(nsColor: .windowBackgroundColor).opacity(0.45), location: 0.55),
+                        .init(color: Color(nsColor: .windowBackgroundColor).opacity(0.90), location: 1.0),
+                    ],
+                    startPoint: .top,
+                    endPoint: .bottom
+                )
             }
-
-            LinearGradient(
-                stops: colorScheme == .dark ? [
-                    .init(color: Color.clear, location: 0.0),
-                    .init(color: Color.black.opacity(0.28), location: 0.55),
-                    .init(color: Color(nsColor: .windowBackgroundColor).opacity(0.92), location: 1.0),
-                ] : [
-                    .init(color: Color.white.opacity(0.10), location: 0.0),
-                    .init(color: Color(nsColor: .windowBackgroundColor).opacity(0.45), location: 0.55),
-                    .init(color: Color(nsColor: .windowBackgroundColor).opacity(0.90), location: 1.0),
-                ],
-                startPoint: .top,
-                endPoint: .bottom
-            )
+            .frame(width: geo.size.width, height: geo.size.height)
         }
         .ignoresSafeArea()
+        .allowsHitTesting(false)
     }
 }
 
@@ -194,7 +198,7 @@ struct DemoTag: View {
     }
 }
 
-// MARK: - macOS 27 统一圆角规范（全局对齐系统窗口连续圆角曲率）
+// MARK: - macOS 统一圆角规范（全局对齐系统窗口连续圆角曲率）
 
 enum MacRadius {
     /// 全局统一圆角（卡片、侧栏行程卡、地图、信息格、天气格、菜单栏卡全部统一）
@@ -203,7 +207,7 @@ enum MacRadius {
     static let control: CGFloat = 16
 }
 
-// MARK: - 中转粘连小条（固定长宽比，上下无缝贴合相邻两段行程卡）
+// MARK: - 中转粘连小条（固定长宽比，上下无缝贴合相邻两段行程卡，不拦截任何点击）
 
 struct TransferBridgeStrip: View {
     let info: TransferInfo
@@ -232,25 +236,18 @@ struct TransferBridgeStrip: View {
         .padding(.horizontal, 12)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .background {
-            if #available(macOS 26.0, *) {
-                shape
-                    .fill(info.urgency.color.opacity(colorScheme == .dark ? 0.18 : 0.14))
-                    .glassEffect(.regular, in: shape)
-            } else {
-                shape
-                    .fill(.ultraThinMaterial)
-                    .overlay(shape.fill(info.urgency.color.opacity(0.14)))
-                    .overlay(shape.strokeBorder(info.urgency.color.opacity(0.28), lineWidth: 0.75))
-            }
+            shape
+                .fill(.ultraThinMaterial)
+                .overlay(shape.fill(info.urgency.color.opacity(colorScheme == .dark ? 0.18 : 0.14)))
+                .overlay(shape.strokeBorder(info.urgency.color.opacity(0.32), lineWidth: 0.75))
         }
         .aspectRatio(Self.fixedAspectRatio, contentMode: .fit)
-        // 左右内缩超过卡片 16pt 圆角区，确保上下边缘 100% 紧贴上下两张行程卡水平直边
         .padding(.horizontal, 22)
-        .zIndex(1)
+        .allowsHitTesting(false)
     }
 }
 
-// MARK: - macOS 27 Liquid Glass 卡片容器
+// MARK: - 纯原生 SwiftUI 半透玻璃卡片容器（不包 NSGlassEffectView，保证滚轮与点击 100% 原生顺滑）
 
 struct CardSurface<Content: View>: View {
     @Environment(\.colorScheme) private var colorScheme
@@ -260,31 +257,21 @@ struct CardSurface<Content: View>: View {
 
     var body: some View {
         let shape = RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
-        let inner = content()
+        content()
             .padding(padding)
             .frame(maxWidth: .infinity, alignment: .leading)
-
-        if #available(macOS 26.0, *) {
-            inner
-                .background(
-                    shape.fill(colorScheme == .dark ? Color.black.opacity(0.24) : Color.white.opacity(0.52))
+            .background(.regularMaterial, in: shape)
+            .overlay(
+                shape.strokeBorder(
+                    colorScheme == .dark ? Color.white.opacity(0.14) : Color.white.opacity(0.65),
+                    lineWidth: 0.75
                 )
-                .glassEffect(.regular, in: shape)
-        } else {
-            inner
-                .background(.regularMaterial, in: shape)
-                .overlay(
-                    shape.strokeBorder(
-                        colorScheme == .dark ? Color.white.opacity(0.14) : Color.white.opacity(0.65),
-                        lineWidth: 0.75
-                    )
-                )
-                .shadow(color: Color.black.opacity(colorScheme == .dark ? 0.22 : 0.05), radius: 12, y: 4)
-        }
+            )
+            .shadow(color: Color.black.opacity(colorScheme == .dark ? 0.18 : 0.04), radius: 10, y: 3)
     }
 }
 
-// MARK: - 内嵌子区块容器（用于时间对比条、天气块、信息格）
+// MARK: - 内嵌子区块容器
 
 struct GlassInsetTile<Content: View>: View {
     @Environment(\.colorScheme) private var colorScheme

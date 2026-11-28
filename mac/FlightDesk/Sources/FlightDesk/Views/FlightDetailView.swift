@@ -19,7 +19,7 @@ struct FlightDetailView: View {
     var body: some View {
         Group {
             if let w = watched {
-                ScrollView {
+                ScrollView(.vertical, showsIndicators: true) {
                     VStack(alignment: .leading, spacing: 16) {
                         headerSection(w.flight)
                         routeCard(w.flight)
@@ -32,7 +32,9 @@ struct FlightDetailView: View {
                         footerSection(w)
                     }
                     .padding(20)
+                    .frame(maxWidth: .infinity, alignment: .leading)
                 }
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
             } else {
                 ContentUnavailableView(
                     "航班已移除",
@@ -304,14 +306,14 @@ struct FlightDetailView: View {
                 }
                 .padding(14)
                 .frame(maxWidth: .infinity, alignment: .leading)
-                .background {
-                    let shape = RoundedRectangle(cornerRadius: MacRadius.card, style: .continuous)
-                    if #available(macOS 26.0, *) {
-                        shape.fill(Color.primary.opacity(0.03)).glassEffect(.regular, in: shape)
-                    } else {
-                        shape.fill(.regularMaterial)
-                    }
-                }
+                .background(
+                    .regularMaterial,
+                    in: RoundedRectangle(cornerRadius: MacRadius.card, style: .continuous)
+                )
+                .overlay(
+                    RoundedRectangle(cornerRadius: MacRadius.card, style: .continuous)
+                        .strokeBorder(Color.primary.opacity(0.08), lineWidth: 0.75)
+                )
             }
         }
     }
@@ -382,14 +384,14 @@ struct FlightDetailView: View {
                                     }
                                     .padding(14)
                                     .frame(maxWidth: .infinity, alignment: .leading)
-                                    .background {
-                                        let shape = RoundedRectangle(cornerRadius: MacRadius.card, style: .continuous)
-                                        if #available(macOS 26.0, *) {
-                                            shape.fill(Color.primary.opacity(0.03)).glassEffect(.regular, in: shape)
-                                        } else {
-                                            shape.fill(.regularMaterial)
-                                        }
-                                    }
+                                    .background(
+                                        .regularMaterial,
+                                        in: RoundedRectangle(cornerRadius: MacRadius.card, style: .continuous)
+                                    )
+                                    .overlay(
+                                        RoundedRectangle(cornerRadius: MacRadius.card, style: .continuous)
+                                            .strokeBorder(Color.primary.opacity(0.08), lineWidth: 0.75)
+                                    )
                                 }
                             }
                         }
