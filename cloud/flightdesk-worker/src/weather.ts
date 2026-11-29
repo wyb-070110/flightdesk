@@ -2,7 +2,7 @@
 // 和南岛旅行 app 用的是同一个源。不再调用飞常准的天气接口（每次 ¥0.1）。
 // 文档：https://open-meteo.com/en/docs ；非商业使用免费。
 
-import { AIRPORTS } from "./airports";
+import { AIRPORTS } from "./airports.ts";
 import type { WeatherDay } from "./variflight";
 
 /** WMO 天气代码 → 图标 + 中文（与南岛旅行 app 的 wx.js 一致） */
