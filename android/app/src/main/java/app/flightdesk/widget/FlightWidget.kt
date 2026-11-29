@@ -67,7 +67,7 @@ import java.time.Instant
  * 桌面小组件，视觉规范见 mac/FlightDesk/design/widget/DESIGN-widget.md（与 Mac 版共用）：
  * 场景位图背景 + 上下暗角；小 2×2 / 中 4×2 / 大 4×4（大号再列最多 3 个其他航班）。
  */
-class FlightWidget : GlanceAppWidget() {
+open class FlightWidget : GlanceAppWidget() {
     // Exact：拿到小组件的真实尺寸（Responsive 只给命中的档位尺寸，大号会算错能放几行）
     override val sizeMode = SizeMode.Exact
 
@@ -94,13 +94,45 @@ class FlightWidget : GlanceAppWidget() {
         val MEDIUM = DpSize(276.dp, 117.dp)
         val LARGE = DpSize(276.dp, 249.dp)
 
-        suspend fun refreshAll(context: Context) = FlightWidget().updateAll(context)
+        /** 刷新桌面上所有 FlightDesk 小组件（小 / 中 / 大三种入口的全部实例） */
+        suspend fun refreshAll(context: Context) {
+            // updateAll 按具体类查找实例，所以三个子类分别刷新
+            FlightWidgetSmall().updateAll(context)
+            FlightWidget().updateAll(context)
+            FlightWidgetLarge().updateAll(context)
+        }
     }
 }
 
-class FlightWidgetReceiver : GlanceAppWidgetReceiver() {
-    override val glanceAppWidget = FlightWidget()
+/**
+ * 小组件列表里的三个入口：小 2×2 / 中 4×2 / 大 4×4。
+ * 显示逻辑完全一样（都按实际尺寸自适应），只是默认尺寸和预览不同；放上桌面后都能自由缩放。
+ * 用不同的子类是为了让 refreshAll 能找到每个入口的实例。
+ */
+class FlightWidgetSmall : FlightWidget()
+class FlightWidgetLarge : FlightWidget()
 
+/** 中号（4×2）：沿用最早的类名，已经放在桌面上的长条小组件不会失效 */
+class FlightWidgetReceiver : GlanceAppWidgetReceiver() {
+    override val glanceAppWidget: GlanceAppWidget = FlightWidget()
+    override fun onEnabled(context: Context) {
+        super.onEnabled(context)
+        WidgetRefreshWorker.schedule(context)
+    }
+}
+
+/** 小号（2×2） */
+class FlightWidgetSmallReceiver : GlanceAppWidgetReceiver() {
+    override val glanceAppWidget: GlanceAppWidget = FlightWidgetSmall()
+    override fun onEnabled(context: Context) {
+        super.onEnabled(context)
+        WidgetRefreshWorker.schedule(context)
+    }
+}
+
+/** 大号（4×4） */
+class FlightWidgetLargeReceiver : GlanceAppWidgetReceiver() {
+    override val glanceAppWidget: GlanceAppWidget = FlightWidgetLarge()
     override fun onEnabled(context: Context) {
         super.onEnabled(context)
         WidgetRefreshWorker.schedule(context)

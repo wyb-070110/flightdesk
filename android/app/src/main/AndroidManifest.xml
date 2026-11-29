@@ -28,16 +28,39 @@
             </intent-filter>
         </activity>
 
+        <!-- 桌面小组件：小 / 中 / 大三个入口（中号沿用最早的类名，已放在桌面上的不会失效） -->
+        <receiver
+            android:name=".widget.FlightWidgetSmallReceiver"
+            android:exported="true"
+            android:label="@string/widget_label_small">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/flight_widget_small_info" />
+        </receiver>
         <receiver
             android:name=".widget.FlightWidgetReceiver"
             android:exported="true"
-            android:label="FlightDesk">
+            android:label="@string/widget_label_medium">
             <intent-filter>
                 <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
             </intent-filter>
             <meta-data
                 android:name="android.appwidget.provider"
                 android:resource="@xml/flight_widget_info" />
+        </receiver>
+        <receiver
+            android:name=".widget.FlightWidgetLargeReceiver"
+            android:exported="true"
+            android:label="@string/widget_label_large">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/flight_widget_large_info" />
         </receiver>
 
         <!-- FCM：接收云端推送，弹通知并刷新小组件（app/flightdesk/push） -->

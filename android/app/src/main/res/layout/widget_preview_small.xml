@@ -1,0 +1,43 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 小组件选择器里的预览（Android 12+），只做示意，不含真实航班 -->
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent" android:layout_height="match_parent"
+    android:background="@drawable/widget_preview_bg" android:clipToOutline="true">
+    <ImageView android:layout_width="match_parent" android:layout_height="match_parent"
+        android:src="@drawable/scene_day_short" android:scaleType="centerCrop" android:importantForAccessibility="no" />
+    <ImageView android:layout_width="match_parent" android:layout_height="match_parent"
+        android:src="@drawable/widget_scrim_bottom" android:scaleType="fitXY" android:importantForAccessibility="no" />
+    <LinearLayout android:layout_width="match_parent" android:layout_height="match_parent"
+        android:orientation="vertical" android:padding="14dp">
+        <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="horizontal">
+            <TextView
+            android:layout_width="wrap_content" android:layout_height="wrap_content"
+            android:text="下一班航班" android:textSize="13sp" android:textColor="#FFFFFFFF"
+            android:textStyle="bold" android:maxLines="1"
+            android:shadowColor="#99000000" android:shadowRadius="3" android:shadowDy="1" android:layout_weight="1"/>
+            <TextView
+            android:layout_width="wrap_content" android:layout_height="wrap_content"
+            android:text="小" android:textSize="11sp" android:textColor="#FF38BDF8"
+            android:textStyle="bold" android:maxLines="1"
+            android:shadowColor="#99000000" android:shadowRadius="3" android:shadowDy="1" />
+        </LinearLayout>
+        <LinearLayout android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1"
+            android:orientation="vertical" android:gravity="center_vertical">
+            <TextView
+            android:layout_width="wrap_content" android:layout_height="wrap_content"
+            android:text="SHA  ✈  PEK" android:textSize="20sp" android:textColor="#FFFFFFFF"
+            android:textStyle="bold" android:maxLines="1"
+            android:shadowColor="#99000000" android:shadowRadius="3" android:shadowDy="1" />
+            <TextView
+            android:layout_width="wrap_content" android:layout_height="wrap_content"
+            android:text="14:20  →  16:35" android:textSize="15sp" android:textColor="#FFFFFFFF"
+             android:maxLines="1"
+            android:shadowColor="#99000000" android:shadowRadius="3" android:shadowDy="1" />
+        </LinearLayout>
+        <TextView
+            android:layout_width="wrap_content" android:layout_height="wrap_content"
+            android:text="登机口 C12" android:textSize="11sp" android:textColor="#D9E2E8F0"
+             android:maxLines="1"
+            android:shadowColor="#99000000" android:shadowRadius="3" android:shadowDy="1" />
+    </LinearLayout>
+</FrameLayout>

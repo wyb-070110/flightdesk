@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 小组件列表里的一个入口；放上桌面后可以自由缩放，内容按实际尺寸自适应 -->
+<appwidget-provider xmlns:android="http://schemas.android.com/apk/res/android"
+    android:minWidth="276dp"
+    android:minHeight="249dp"
+    android:targetCellWidth="4"
+    android:targetCellHeight="4"
+    android:minResizeWidth="130dp"
+    android:minResizeHeight="117dp"
+    android:resizeMode="horizontal|vertical"
+    android:widgetCategory="home_screen"
+    android:updatePeriodMillis="0"
+    android:initialLayout="@layout/glance_default_loading_layout"
+    android:previewLayout="@layout/widget_preview_large"
+    android:previewImage="@drawable/scene_night_long"
+    android:description="@string/widget_description_large" />

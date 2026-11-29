@@ -1,4 +1,9 @@
 <resources>
     <string name="app_name">FlightDesk</string>
-    <string name="widget_description">下一班航班的状态、登机口和倒计时</string>
+    <string name="widget_description">中号 4×2：下一班航班的航线、时间、登机口和倒计时</string>
+    <string name="widget_description_small">小号 2×2：一班航班的状态、时间和倒计时</string>
+    <string name="widget_description_large">大号 4×4：下一班航班详情，加上其他关注的航班</string>
+    <string name="widget_label_small">下一班 · 小</string>
+    <string name="widget_label_medium">下一班 · 中</string>
+    <string name="widget_label_large">下一班 · 大</string>
 </resources>
