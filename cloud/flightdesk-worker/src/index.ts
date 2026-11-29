@@ -3,7 +3,7 @@
 // - 每 5 分钟定时任务：按自适应间隔查飞常准，状态变化推 ntfy
 // - Mac / 安卓 / Gmail 脚本都通过 /api/* 读写（Bearer token）
 import {
-  VariFlight, VariFlightError, flightId, iso, best, delayMinutes, hm,
+  VariFlight, VariFlightError, flightId, iso, best, delayMinutes, hm, fixZones,
   type Flight, type TrackPoint, type WeatherDay, type Phase,
 } from "./variflight";
 import { parseServiceAccount, accessToken, sendToDevice, type FcmMessage } from "./fcm";
@@ -192,7 +192,8 @@ async function addFlight(env: Env, flightNo: string, date: string, dep?: string)
 /** 从 D1 airports 表补全航班起降机场的坐标、时区和名称（兼容旧库无 airports 表时静默跳过） */
 async function enrichFlights(env: Env, flights: Flight[]): Promise<Flight[]> {
   if (!flights.length) return flights;
-  const codes = [...new Set(flights.flatMap(f => [f.origin?.code, f.destination?.code]).filter(Boolean).map(c => c.toUpperCase()))];
+  const codes = [...new Set(flights.flatMap(f => [f.origin?.code, f.destination?.code, f.previous?.origin?.code, f.previous?.destination?.code])
+    .filter((c): c is string => !!c && c !== "???").map(c => c.toUpperCase()))];
   if (!codes.length) return flights;
   try {
     const placeholders = codes.map(() => "?").join(",");
@@ -202,11 +203,12 @@ async function enrichFlights(env: Env, flights: Flight[]): Promise<Flight[]> {
     const byCode = new Map<string, any>();
     for (const r of results ?? []) byCode.set(String((r as any).code).toUpperCase(), r);
     for (const f of flights) {
+      // 时区：内置表没有的机场按完整机场表纠正（含前序航班），时间跟着重算
+      fixZones(f, code => byCode.get(code)?.tz || undefined);
       for (const ap of [f.origin, f.destination]) {
         const hit = ap?.code ? byCode.get(ap.code.toUpperCase()) : undefined;
         if (!hit) continue;
         if (!ap.name) ap.name = hit.name;
-        if (!ap.timeZoneID && hit.tz) ap.timeZoneID = hit.tz;
         if (ap.latitude == null && hit.lat != null) ap.latitude = Number(hit.lat);
         if (ap.longitude == null && hit.lon != null) ap.longitude = Number(hit.lon);
       }

@@ -170,8 +170,12 @@ export function parseFlight(raw: Record<string, unknown>, fallbackDate: string):
   const depCode = first(d, ["FlightDepcode", "DepAirportCode", "dep", "depCode"]) ?? "???";
   const arrCode = first(d, ["FlightArrcode", "ArrAirportCode", "arr", "arrCode"]) ?? "???";
   // 优先用机场表里的 IANA 时区（能处理夏令时），没有再用数据源给的偏移
-  const depTZ = AIRPORTS[depCode]?.tz ?? tzFromOffset(first(d, ["org_timezone", "FlightDepTimezone", "depTimezone"])) ?? "Asia/Shanghai";
-  const arrTZ = AIRPORTS[arrCode]?.tz ?? tzFromOffset(first(d, ["dst_timezone", "FlightArrTimezone", "arrTimezone"])) ?? "Asia/Shanghai";
+  const depTZ = AIRPORTS[depCode]?.tz
+    ?? tzFromOffset(first(d, ["org_timezone", "FlightDepTimezone", "depTimezone"]), first(d, ["FlightDeptimePlanDate", "DepTime", "depPlanTime"]))
+    ?? "Asia/Shanghai";
+  const arrTZ = AIRPORTS[arrCode]?.tz
+    ?? tzFromOffset(first(d, ["dst_timezone", "FlightArrTimezone", "arrTimezone"]), first(d, ["FlightArrtimePlanDate", "ArrTime", "arrPlanTime"]))
+    ?? "Asia/Shanghai";
 
   const departure: Times = clean({
     planned: toISO(first(d, ["FlightDeptimePlanDate", "DepTime", "depPlanTime"]), depTZ),
@@ -355,15 +359,71 @@ export function delayMinutes(t: Times): number | undefined {
 
 export const best = (t: Times) => t.actual ?? t.estimated ?? t.planned;
 
-/** "+08:00" 形式的偏移，或 IANA 时区；返回 IANA 或 "Etc/GMT-8" */
-function tzFromOffset(s?: string): string | undefined {
+/** 不是整点的时区偏移（秒）→ 可能的 IANA 时区；Etc/GMT±N 只能表示整点 */
+const ODD_OFFSETS: Record<number, string[]> = {
+  12600: ["Asia/Tehran"], 16200: ["Asia/Kabul"], 19800: ["Asia/Kolkata"], 20700: ["Asia/Kathmandu"],
+  23400: ["Asia/Yangon"], 31500: ["Australia/Eucla"], 34200: ["Australia/Darwin"],
+  37800: ["Australia/Adelaide", "Australia/Lord_Howe"], 45900: ["Pacific/Chatham"], 49500: ["Pacific/Chatham"],
+  [-9000]: ["America/St_Johns"], [-12600]: ["America/St_Johns"], [-34200]: ["Pacific/Marquesas"],
+};
+
+/**
+ * 数据源给的时区偏移（秒 28800 / 小时 8）→ IANA 时区名或 "Etc/GMT-8"。
+ * localTime 是这一侧的当地时间，用来在有夏令时的候选里挑出那一刻偏移对得上的。
+ */
+export function tzFromOffset(s?: string, localTime?: string): string | undefined {
   if (!s) return;
   const n = Number(s);
   if (!Number.isFinite(n)) return;
   const sec = Math.abs(n) <= 14 ? n * 3600 : n;
-  if (sec % 3600 !== 0) return;
+  if (sec % 3600 !== 0) {
+    const cands = ODD_OFFSETS[sec];
+    if (!cands) return;
+    const m = localTime && /^(\d{4})[-/](\d{1,2})[-/](\d{1,2})[ T](\d{1,2}):(\d{2})/.exec(localTime);
+    const at = m ? Date.UTC(+m[1], +m[2] - 1, +m[3], +m[4], +m[5]) - sec * 1000 : Date.now();
+    return cands.find(tz => tzOffsetMinutes(tz, at) * 60 === sec) ?? cands[0];
+  }
   const h = sec / 3600;
   return h === 0 ? "UTC" : `Etc/GMT${h > 0 ? "-" : "+"}${Math.abs(h)}`;  // Etc 符号相反
+}
+
+/** 同一个当地时间，从按 from 时区理解改成按 to 时区理解 */
+export function rezone(isoStr: string, from: string, to: string): string {
+  const t = Date.parse(isoStr);
+  if (!Number.isFinite(t)) return isoStr;
+  const wall = new Date(t + tzOffsetMinutes(from, t) * 60000).toISOString().slice(0, 19).replace("T", " ");
+  return toISO(wall, to) ?? isoStr;
+}
+
+/**
+ * 用完整机场表（tzOf，云端 D1 里约 8000 个机场）纠正时区：
+ * - 机场没时区 → 补上
+ * - 解析时既不在内置表、数据源也没给偏移，只能先按北京时间算的 → 换成真实时区，并把这一侧的时间按当地时间重算
+ * - 数据源偏移得到的 Etc/GMT±N → 如果那一刻偏移一致，换成正式时区名（时间不变）
+ */
+export function fixZones(f: Flight, tzOf: (code: string) => string | undefined): void {
+  const fix = (ap: AirportRef | undefined, times: Record<string, any>[], keys: string[][]) => {
+    if (!ap?.code) return;
+    const real = tzOf(ap.code.toUpperCase());
+    if (!real) return;
+    const cur = ap.timeZoneID;
+    if (!cur) { ap.timeZoneID = real; return; }
+    if (cur === real) return;
+    if (cur === "Asia/Shanghai") {
+      times.forEach((obj, i) => { if (obj) for (const k of keys[i]) if (typeof obj[k] === "string") obj[k] = rezone(obj[k], cur, real); });
+      ap.timeZoneID = real;
+    } else if (/^(Etc\/|UTC$)/.test(cur)) {
+      const ref = Date.parse((times[0] as any)?.planned ?? "") || Date.now();
+      if (tzOffsetMinutes(cur, ref) === tzOffsetMinutes(real, ref)) ap.timeZoneID = real;
+    }
+  };
+  const T = ["planned", "estimated", "actual"];
+  fix(f.origin, [f.departure, f.extra as any], [T, ["checkInClose", "boardingStart", "boardingEnd", "gateOut", "cancelTime"]]);
+  fix(f.destination, [f.arrival, f.extra as any], [T, ["gateIn", "exitTime"]]);
+  if (f.previous) {
+    fix(f.previous.origin, [f.previous.departure], [T]);
+    fix(f.previous.destination, [f.previous.arrival], [T]);
+  }
 }
 
 function tzOffsetMinutes(tz: string, at: number): number {
