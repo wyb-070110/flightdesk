@@ -17,11 +17,13 @@ object SmsParser {
         val summary: String,
     )
 
-    /** 与 Gmail 脚本相同的航司二字码白名单，避免把订单号、车次之类当成航班 */
+    /** 与 Gmail 脚本相同的航司二字码白名单（国内各航司 + 港澳台 + 常见国际航司），避免把订单号、车次之类当成航班 */
     private val AIRLINES = (
-        "CA MU CZ HU 3U ZH MF FM SC KN GS 9C HO JD G5 8L EU PN TV GJ DZ BK NS QW Y8 KY GX A6 DR UQ RY JR LT CN " +
-            "NZ QF JQ VA VB SQ TR MI CX UO HX KA NH JL MM GK KE OZ 7C LJ TW BX ZE TG FD VN VJ PR 5J MH AK D7 GA QZ " +
-            "EK QR EY SV WY GF UA AA DL AS B6 WN HA AC WS BA VS LH LX OS AF KL TK SU AY SK LO IB AZ ET MS AI 6E UK FJ"
+        "CA MU CZ HU 3U ZH MF FM SC KN GS 9C HO JD G5 8L EU PN TV GJ DZ BK NS QW KY GX A6 DR UQ RY JR LT CN " +
+        "AQ 9H GT OQ FU GY YI Y8 CX UO HX NX CI BR AE IT B7 JX NH JL MM GK BC IJ 7G KE OZ 7C LJ TW BX ZE RS " +
+        "RF SQ TR 3K MI TG FD WE SL DD VZ VN VJ QH PR 5J Z2 MH AK D7 OD GA QZ JT ID BI AI 6E UK UL NZ QF JQ " +
+        "VA FJ EK QR EY SV WY GF KU ET MS UA AA DL AS B6 WN HA AC WS BA VS LH LX OS AF KL TK SU AY SK LO IB " +
+        "AZ EI TP SN"
         ).split(' ').toSet()
 
     /** 至少要有一个和航班相关的词，验证码、快递之类直接跳过 */

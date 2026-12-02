@@ -92,9 +92,11 @@ function scanMail() {
 
 /** 常见航司 IATA 二字码，用来过滤误判（例如 "AM 10"、"PM 3" 这类不是航班号） */
 const AIRLINES = new Set((
-  'CA MU CZ HU 3U ZH MF FM SC KN GS 9C HO JD G5 8L EU PN TV GJ DZ BK NS QW Y8 KY GX A6 DR UQ RY JR LT CN ' +
-  'NZ QF JQ VA VB SQ TR MI CX UO HX KA NH JL MM GK KE OZ 7C LJ TW BX ZE TG FD VN VJ PR 5J MH AK D7 GA QZ ' +
-  'EK QR EY SV WY GF UA AA DL AS B6 WN HA AC WS BA VS LH LX OS AF KL TK SU AY SK LO IB AZ ET MS AI 6E UK FJ'
+  'CA MU CZ HU 3U ZH MF FM SC KN GS 9C HO JD G5 8L EU PN TV GJ DZ BK NS QW KY GX A6 DR UQ RY JR LT CN ' +
+  'AQ 9H GT OQ FU GY YI Y8 CX UO HX NX CI BR AE IT B7 JX NH JL MM GK BC IJ 7G KE OZ 7C LJ TW BX ZE RS ' +
+  'RF SQ TR 3K MI TG FD WE SL DD VZ VN VJ QH PR 5J Z2 MH AK D7 OD GA QZ JT ID BI AI 6E UK UL NZ QF JQ ' +
+  'VA FJ EK QR EY SV WY GF KU ET MS UA AA DL AS B6 WN HA AC WS BA VS LH LX OS AF KL TK SU AY SK LO IB ' +
+  'AZ EI TP SN'
 ).split(' '));
 
 const MONTHS = { jan: 1, feb: 2, mar: 3, apr: 4, may: 5, jun: 6, jul: 7, aug: 8, sep: 9, sept: 9, oct: 10, nov: 11, dec: 12 };
@@ -192,7 +194,11 @@ function findDates(text, received) {
   let m;
   // 2026-12-05 / 2026/12/5 / 2026.12.05 / 2026年12月5日
   const iso = /(20\d{2})\s*[-\/.年]\s*(\d{1,2})\s*[-\/.月]\s*(\d{1,2})/g;
-  while ((m = iso.exec(text))) push(m.index, +m[1], +m[2], +m[3], true);
+  while ((m = iso.exec(text))) {
+    // 「2027-02-15 06:20前 ￥363」这种是退改截止时间，不是航班日期
+    if (/^\s*\d{1,2}:\d{2}\s*[前后]/.test(text.slice(m.index + m[0].length, m.index + m[0].length + 12))) continue;
+    push(m.index, +m[1], +m[2], +m[3], true);
+  }
   // 12月5日（没年份）
   const cn = /(?:^|[^\d年])(\d{1,2})月(\d{1,2})日/g;
   while ((m = cn.exec(text))) push(m.index + m[0].indexOf(m[1]), year, +m[1], +m[2], false);
@@ -210,7 +216,7 @@ function findDates(text, received) {
   return out;
 }
 
-/** 在一段文字里找 "PVG → AKL"、"PVG-AKL"、"(PVG) … (AKL)" 这类起降三字码 */
+/** 在一段文字里找 "PVG → AKL"、"PVG-AKL"、"(PVG) … (AKL)"、"CAN 白云国际机场 … DAT 大同云冈国际机场" 这类起降三字码 */
 function findRoute(chunk) {
   const pair = /\b([A-Z]{3})\b\s*(?:-|–|—|→|->|>|to|至|飞往)\s*\b([A-Z]{3})\b/.exec(chunk);
   if (pair && pair[1] !== pair[2]) return [pair[1], pair[2]];
@@ -218,7 +224,12 @@ function findRoute(chunk) {
   const re = /[(（]([A-Z]{3})[)）]/g;
   let m;
   while ((m = re.exec(chunk)) && paren.length < 2) if (paren.indexOf(m[1]) < 0) paren.push(m[1]);
-  return paren.length === 2 ? paren : ['', ''];
+  if (paren.length === 2) return paren;
+  // 携程邮件：「CAN 白云国际机场 T2 … DAT 大同云冈国际机场 T2」
+  const named = [];
+  const re2 = /\b([A-Z]{3})\s+[\u4e00-\u9fff]{2,12}机场/g;
+  while ((m = re2.exec(chunk)) && named.length < 2) if (named.indexOf(m[1]) < 0) named.push(m[1]);
+  return named.length === 2 ? named : ['', ''];
 }
 
 function stripHtml(html) {

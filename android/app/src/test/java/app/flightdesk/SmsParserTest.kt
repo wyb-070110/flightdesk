@@ -82,6 +82,14 @@ class SmsParserTest {
         assertNull(u.single().arr)
     }
 
+    @Test fun smallerChineseAirlines() {
+        // 九元航空 AQ、长安航空 9H、重庆航空 OQ 等也在名单里
+        val r = parse("【携程旅行】您预订的2月22日 九元航空AQ1051 广州-大同 06:20起飞的机票已出票。")
+        assertEquals("AQ1051", r.single().flightNo)
+        assertEquals("2027-02-22", r[0].date)
+        assertEquals("DAT", r[0].arr)
+    }
+
     @Test fun ignoresUnrelated() {
         assertTrue(parse("【某银行】您尾号1234的卡于12月01日消费CA88元。").isEmpty())                 // 没有航班相关的词
         assertTrue(parse("【顺丰】您的快递 SF1234 已于12月1日签收").isEmpty())
