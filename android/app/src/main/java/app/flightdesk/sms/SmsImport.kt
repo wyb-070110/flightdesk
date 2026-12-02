@@ -26,7 +26,7 @@ import java.time.LocalDate
 import java.time.ZoneId
 
 /**
- * 短信导入：收到出票 / 行程短信时识别出航班，交给云端放进"待确认"，你在首页点一下就关注。
+ * 短信导入：收到出票 / 行程短信时识别出航班，交给云端直接关注（查不到时放进"待确认"）。
  * - 只在设置里打开后才工作；短信原文不出手机，只上传航班号、日期、起降地和一行摘要
  * - 没网时先存在本地，联网后由 WorkManager 补传
  * - 已经上传过的航班记在本地，不会重复上传（你点了"忽略"也不会再出现）
@@ -94,7 +94,7 @@ object SmsImport {
     private fun pending(ctx: Context): List<Pending> =
         runCatching { JSON.decodeFromString(ListSerializer(Pending.serializer()), prefs(ctx).getString("pending", "[]")!!) }.getOrDefault(emptyList())
 
-    /** 把队列交给云端；成功后记为已上传。返回云端新加入待确认的数量 */
+    /** 把队列交给云端；成功后记为已上传。返回云端新关注 + 新放进待确认的数量 */
     suspend fun upload(ctx: Context): Int {
         val list = pending(ctx)
         if (list.isEmpty()) return 0

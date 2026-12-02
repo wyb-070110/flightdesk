@@ -430,8 +430,8 @@ fun SettingsScreen(
                     val r = SmsImport.scanInbox(context)
                     smsResult = true to when {
                         r.found == 0 -> "最近 60 天的短信里没有找到还没起飞的航班。以后收到出票短信会自动识别。"
-                        r.added > 0 -> "找到 ${r.found} 个航班，${r.added} 个已放进首页「待确认的航班」"
-                        else -> "找到 ${r.found} 个航班，之前都已放进过待确认或已经关注，没有新的"
+                        r.added > 0 -> "找到 ${r.found} 个航班，${r.added} 个已交给云端自动关注（查不到的会放进首页「待确认的航班」）"
+                        else -> "找到 ${r.found} 个航班，之前都已经关注或处理过，没有新的"
                     }
                 } catch (e: Exception) {
                     smsResult = false to (e.message ?: "扫描短信失败")
@@ -543,7 +543,7 @@ fun SettingsScreen(
 
                 Text(
                     text = "收到航司或订票平台的出票短信时，用固定规则找出航班号、日期和起降城市（不用 AI），" +
-                        "放进首页「待确认的航班」，点一下就关注。短信原文不出手机，只上传航班号、日期、起降地。",
+                        "云端直接关注（飞常准查不到时放进首页「待确认的航班」）。短信原文不出手机，只上传航班号、日期、起降地。",
                     color = scheme.onSurfaceVariant,
                     style = MaterialTheme.typography.bodySmall,
                 )

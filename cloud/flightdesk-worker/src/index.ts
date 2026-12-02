@@ -3,7 +3,7 @@
 // - 每 5 分钟定时任务：按自适应间隔查飞常准，状态变化推 ntfy
 // - Mac / 安卓 / Gmail 脚本都通过 /api/* 读写（Bearer token）
 import {
-  VariFlight, VariFlightError, flightId, iso, best, delayMinutes, hm, fixZones,
+  VariFlight, VariFlightError, flightId, iso, best, delayMinutes, hm, fixZones, localDate,
   type Flight, type TrackPoint, type WeatherDay, type Phase,
 } from "./variflight";
 import { parseServiceAccount, accessToken, sendToDevice, type FcmMessage } from "./fcm";
@@ -23,7 +23,8 @@ export interface Env {
   NTFY_TOPIC?: string;
   FCM_SERVICE_ACCOUNT?: string; // Firebase 服务账号 JSON（wrangler secret），配置后同时推送到安卓 app
   POLL_MINUTES?: string;     // 起飞前 4 小时内及飞行中的刷新间隔
-  DAILY_CALL_LIMIT?: string;  // 每天最多调用飞常准几次（按北京时间算天）
+  DAILY_CALL_LIMIT?: string;
+  AUTO_WATCH?: string;       // 邮件 / 短信里发现的航班直接关注（默认）；"false" 改回等你确认  // 每天最多调用飞常准几次（按北京时间算天）
 }
 
 export interface Watched { flight: Flight; track: TrackPoint[]; addedAt: string; lastError?: string }
@@ -358,29 +359,55 @@ async function listMail(env: Env): Promise<MailFlight[]> {
   return (results ?? []).map((r: any) => JSON.parse(r.data));
 }
 
-/** Gmail 脚本 / 安卓短信导入提交找到的航班：去重后进待确认列表，并推送一条通知 */
-async function receiveMail(env: Env, flights: any[]): Promise<{ added: number }> {
+/** 一次提交里最多自动关注几班（每班查一次飞常准 ¥0.5），多出来的放进待确认 */
+const AUTO_WATCH_MAX = 5;
+
+/**
+ * Gmail 脚本 / 安卓短信导入提交找到的航班：
+ * - 默认直接关注（AUTO_WATCH="false" 时改回等确认），推送"已自动关注"
+ * - 飞常准查不到、额度用完或超过单次上限 → 退回待确认列表
+ * - 已关注 / 处理过（含你取消关注过的）/ 已经过去的航班跳过
+ */
+async function receiveMail(env: Env, flights: any[]): Promise<{ added: number; watched: number }> {
+  const auto = env.AUTO_WATCH !== "false";
+  const yesterday = localDate(iso(Date.now() - 86_400_000), "Asia/Shanghai");
   let added = 0;
+  let watchedNow = 0;
   for (const raw of flights.slice(0, 50)) {
     const flightNo = normNo(String(raw.flightNo ?? ""));
     const date = String(raw.date ?? "");
-    if (!/^[A-Z0-9]{2}\d{1,4}$/.test(flightNo) || !/^\d{4}-\d{2}-\d{2}$/.test(date)) continue;
+    if (!/^[A-Z0-9]{2}\d{1,4}$/.test(flightNo) || !/^\d{4}-\d{2}-\d{2}$/.test(date) || date < yesterday) continue;
     const id = `${flightNo}_${date}`;
     const seen = await env.DB.prepare("SELECT 1 FROM mail_seen WHERE id = ?").bind(id).first();
     const watched = await env.DB.prepare("SELECT 1 FROM flights WHERE flight_no = ? AND date = ?").bind(flightNo, date).first();
     if (seen || watched) continue;
     const mf: MailFlight = { id, flightNo, date };
     for (const k of ["dep", "arr", "subject", "from", "receivedAt", "source"] as const) if (raw[k]) mf[k] = String(raw[k]).slice(0, 160);
+    const where = mf.source === "sms" ? "短信" : "邮件";
+
+    if (auto && watchedNow < AUTO_WATCH_MAX) {
+      try {
+        const w = await addFlight(env, flightNo, date, mf.dep);
+        await env.DB.prepare("INSERT OR REPLACE INTO mail_seen (id, at) VALUES (?, ?)").bind(id, Date.now()).run();
+        watchedNow++;
+        const f = w.flight;
+        const dep = f.departure.planned ? ` ${hm(f.departure.planned, f.origin.timeZoneID || "Asia/Shanghai")} 起飞` : "";
+        await push(env, `已自动关注 ${flightNo}`,
+          `${where}里发现：${date} ${f.origin.city ?? f.origin.code}→${f.destination.city ?? f.destination.code}${dep}`,
+          3, { type: "added", flightId: f.id });
+        continue;
+      } catch { /* 查不到或额度用完：退回待确认 */ }
+    }
+
     const r = await env.DB.prepare("INSERT OR IGNORE INTO mail_pending (id, data, created_at) VALUES (?, ?, ?)")
       .bind(id, JSON.stringify(mf), Date.now()).run();
     if (r.meta?.changes) {
       added++;
       const route = mf.dep && mf.arr ? ` ${mf.dep}→${mf.arr}` : "";
-      const where = mf.source === "sms" ? "短信" : "邮件";
       await push(env, `${where}里发现航班 ${flightNo}`, `${date}${route}\n在 FlightDesk 里确认关注`, 3, { type: "mail", mailId: id });
     }
   }
-  return { added };
+  return { added: added + watchedNow, watched: watchedNow };
 }
 
 async function resolveMail(env: Env, id: string, accept: boolean): Promise<{ ok: true; watched?: Watched }> {

@@ -56,7 +56,7 @@ npx wrangler d1 execute flightdesk --remote --command "SELECT id, last_error FRO
 | POST | /api/flights/:id/refresh | 立即刷新 |
 | GET | /api/search?fnum=&date= 或 ?dep=&arr=&date= | 查询 |
 | GET | /api/weather?airport= | 未来 3 天天气（每天缓存） |
-| GET/POST | /api/mail | 邮件待确认列表 / Gmail 脚本提交 |
+| GET/POST | /api/mail | 待确认列表 / Gmail 脚本和安卓短信提交（默认直接关注，`AUTO_WATCH="false"` 改回等确认） |
 | POST | /api/mail/:id/accept 或 /ignore | 关注或忽略 |
 | POST | /api/test-push | 测试推送（ntfy + FCM） |
 | GET | /api/devices | 已注册的安卓设备（token 只显示首尾） |
