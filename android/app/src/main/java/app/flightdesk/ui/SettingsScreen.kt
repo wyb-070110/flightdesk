@@ -557,7 +557,7 @@ fun SettingsScreen(
         val context = LocalContext.current
         var checking by remember { mutableStateOf(false) }
         var release by remember { mutableStateOf<AppRelease?>(null) }
-        var progress by remember { mutableStateOf<Float?>(null) }
+        var step by remember { mutableStateOf<AppUpdate.Step?>(null) }
         var updateMsg by remember { mutableStateOf<Pair<Boolean, String>?>(null) }
 
         Surface(
@@ -602,7 +602,8 @@ fun SettingsScreen(
                         }
                     }
                 } else {
-                    val p = progress
+                    val st = step
+                    val ready = remember(rel, st) { AppUpdate.downloaded(context, rel) != null }
                     Button(
                         onClick = {
                             if (!AppUpdate.ensureInstallAllowed(context)) {
@@ -610,26 +611,42 @@ fun SettingsScreen(
                                 return@Button
                             }
                             scope.launch {
-                                progress = 0f
                                 updateMsg = null
                                 try {
-                                    AppUpdate.downloadAndInstall(context, rel) { progress = it }
-                                    updateMsg = true to "下载好了，请在系统弹窗里点「更新」"
+                                    AppUpdate.downloadAndInstall(context, rel) { s -> step = s }
+                                    updateMsg = true to "请在系统弹窗里点「更新」"
                                 } catch (e: Exception) {
                                     updateMsg = false to (e.message ?: "更新失败")
                                 } finally {
-                                    progress = null
+                                    step = null
                                 }
                             }
                         },
-                        enabled = p == null,
+                        enabled = st == null,
                         shape = CircleShape,
                         modifier = Modifier.fillMaxWidth().height(48.dp),
                     ) {
-                        val mb = rel.size?.let { " · %.1f MB".format(it / 1_048_576f) } ?: ""
-                        Text(
-                            if (p == null) "下载并安装 ${rel.versionName}$mb" else "下载中 ${(p * 100).toInt()}%",
-                            style = MaterialTheme.typography.labelLarge,
+                        val mb = { b: Long -> "%.1f".format(b / 1_048_576f) }
+                        val label = when (st) {
+                            null -> if (ready) "安装 ${rel.versionName}（已下载好）"
+                                else "下载并安装 ${rel.versionName}" + (rel.size?.let { " · ${mb(it)} MB" } ?: "")
+                            AppUpdate.Step.Connecting -> "正在连接云端…"
+                            is AppUpdate.Step.Downloading ->
+                                if (st.total > 0) "下载中 ${(st.done * 100 / st.total).toInt()}% · ${mb(st.done)} / ${mb(st.total)} MB"
+                                else "下载中 ${mb(st.done)} MB"
+                            AppUpdate.Step.Verifying -> "正在核对签名…"
+                            AppUpdate.Step.WaitingForInstaller -> "等待系统安装…"
+                        }
+                        if (st == AppUpdate.Step.Connecting || st == AppUpdate.Step.Verifying) {
+                            CircularProgressIndicator(modifier = Modifier.size(16.dp), strokeWidth = 2.dp)
+                            Spacer(Modifier.width(8.dp))
+                        }
+                        Text(label, style = MaterialTheme.typography.labelLarge)
+                    }
+                    if (st is AppUpdate.Step.Downloading && st.total > 0) {
+                        androidx.compose.material3.LinearProgressIndicator(
+                            progress = { (st.done.toFloat() / st.total).coerceIn(0f, 1f) },
+                            modifier = Modifier.fillMaxWidth(),
                         )
                     }
                 }
@@ -652,7 +669,7 @@ fun SettingsScreen(
 
                 Text(
                     text = "新版放在 Google Drive「FlightDesk 安装包」文件夹，由云端转发下载，不用公开分享。" +
-                        "后台每 6 小时检查一次，有新版会通知；安装前会核对签名，安卓要求每次在系统弹窗里点一下「更新」。",
+                        "后台每 6 小时检查一次，发现新版会先在后台下载好再通知你；安装前会核对签名，安卓要求每次在系统弹窗里点一下「更新」。",
                     color = scheme.onSurfaceVariant,
                     style = MaterialTheme.typography.bodySmall,
                 )

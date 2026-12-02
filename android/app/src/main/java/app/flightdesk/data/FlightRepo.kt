@@ -178,7 +178,7 @@ object FlightRepo {
     suspend fun testPush() = api().testPush()
 
     suspend fun latestApp(): AppRelease = api().latestApp()
-    suspend fun downloadApp(versionCode: Long, dest: java.io.File, size: Long?, onProgress: (Float) -> Unit) =
+    suspend fun downloadApp(versionCode: Long, dest: java.io.File, size: Long?, onProgress: (Long, Long) -> Unit) =
         api().downloadApp(versionCode, dest, size, onProgress)
 
     // ───────── 内部 ─────────

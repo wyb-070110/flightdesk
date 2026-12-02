@@ -60,7 +60,8 @@ class CloudApi(baseUrl: String, private val token: String) {
     }
     /** 自动更新：最新版信息 / 下载安装包到 dest（onProgress 0..1） */
     suspend fun latestApp(): AppRelease = get("api/app/latest")
-    suspend fun downloadApp(versionCode: Long, dest: java.io.File, size: Long?, onProgress: (Float) -> Unit) = withContext(Dispatchers.IO) {
+    /** onProgress(已下载字节, 总字节)：收到响应头时先回调一次 (0, total)，之后每 64 KB 一次 */
+    suspend fun downloadApp(versionCode: Long, dest: java.io.File, size: Long?, onProgress: (Long, Long) -> Unit) = withContext(Dispatchers.IO) {
         val url = base.newBuilder().addPathSegments("api/app/apk").addQueryParameter("v", versionCode.toString()).build()
         val req = Request.Builder().url(url).header("Authorization", "Bearer $token").get().build()
         val resp = try { CLIENT.newCall(req).execute() } catch (e: IOException) { throw CloudException("下载失败：${e.message ?: "网络错误"}") }
@@ -71,6 +72,7 @@ class CloudApi(baseUrl: String, private val token: String) {
             }
             val body = it.body ?: throw CloudException("下载失败：没有内容")
             val total = body.contentLength().takeIf { n -> n > 0 } ?: size ?: -1L
+            onProgress(0, total)
             body.byteStream().use { input ->
                 dest.outputStream().use { out ->
                     val buf = ByteArray(64 * 1024)
@@ -80,7 +82,7 @@ class CloudApi(baseUrl: String, private val token: String) {
                         if (n < 0) break
                         out.write(buf, 0, n)
                         done += n
-                        if (total > 0) onProgress((done.toFloat() / total).coerceIn(0f, 1f))
+                        onProgress(done, total)
                     }
                 }
             }

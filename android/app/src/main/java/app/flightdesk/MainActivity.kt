@@ -67,7 +67,9 @@ class MainActivity : ComponentActivity() {
                     android.widget.Toast.makeText(this@MainActivity, "已经是最新版", android.widget.Toast.LENGTH_SHORT).show()
                     return@launch
                 }
-                android.widget.Toast.makeText(this@MainActivity, "正在下载 ${rel.versionName}…", android.widget.Toast.LENGTH_SHORT).show()
+                if (up.downloaded(this@MainActivity, rel) == null) {
+                    android.widget.Toast.makeText(this@MainActivity, "正在下载 ${rel.versionName}…", android.widget.Toast.LENGTH_SHORT).show()
+                }
                 up.downloadAndInstall(this@MainActivity, rel)
             } catch (e: Exception) {
                 android.widget.Toast.makeText(this@MainActivity, e.message ?: "更新失败", android.widget.Toast.LENGTH_LONG).show()

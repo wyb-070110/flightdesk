@@ -59,11 +59,13 @@ object AppUpdate {
         if (System.currentTimeMillis() - p.getLong("lastCheck", 0) < CHECK_EVERY_MS) return
         val rel = runCatching { check(ctx) }.getOrNull() ?: return
         if (p.getLong("notified", 0) == rel.versionCode) return
-        notifyNewVersion(ctx, rel)
+        // 先在后台下载好（经云端从 Drive 转发 6 MB 要十几到三十秒），点通知就能直接装
+        val ready = downloaded(ctx, rel) != null || runCatching { download(ctx, rel) }.isSuccess
+        notifyNewVersion(ctx, rel, ready)
         p.edit().putLong("notified", rel.versionCode).apply()
     }
 
-    private fun notifyNewVersion(ctx: Context, rel: AppRelease) {
+    private fun notifyNewVersion(ctx: Context, rel: AppRelease, ready: Boolean) {
         val nm = ctx.getSystemService(NotificationManager::class.java)
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O && nm.getNotificationChannel(CHANNEL) == null) {
             nm.createNotificationChannel(NotificationChannel(CHANNEL, "应用更新", NotificationManager.IMPORTANCE_DEFAULT).apply {
@@ -77,7 +79,7 @@ object AppUpdate {
         val n = NotificationCompat.Builder(ctx, CHANNEL)
             .setSmallIcon(R.drawable.ic_plane)
             .setContentTitle("FlightDesk 有新版本 ${rel.versionName}")
-            .setContentText("当前 ${currentVersionName(ctx)}，点一下下载并安装")
+            .setContentText(if (ready) "已在后台下载好，点一下安装" else "当前 ${currentVersionName(ctx)}，点一下下载并安装")
             .setContentIntent(pi)
             .setAutoCancel(true)
             .build()
@@ -94,19 +96,45 @@ object AppUpdate {
         return false
     }
 
-    /** 下载 → 核对 → 交给系统安装。onProgress 传 0..1 */
-    suspend fun downloadAndInstall(ctx: Context, rel: AppRelease, onProgress: (Float) -> Unit = {}) {
-        val apk = withContext(Dispatchers.IO) {
-            val dir = File(ctx.cacheDir, "update").apply { mkdirs(); listFiles()?.forEach { it.delete() } }
-            val f = File(dir, "FlightDesk-v${rel.versionCode}.apk")
-            FlightRepo.downloadApp(rel.versionCode, f, rel.size, onProgress)
+    /** 下载安装的各个阶段，给界面显示用 */
+    sealed interface Step {
+        data object Connecting : Step
+        data class Downloading(val done: Long, val total: Long) : Step
+        data object Verifying : Step
+        data object WaitingForInstaller : Step
+    }
+
+    private fun apkFile(ctx: Context, rel: AppRelease) = File(File(ctx.cacheDir, "update"), "FlightDesk-v${rel.versionCode}.apk")
+
+    /** 之前已经完整下载好的安装包（大小对得上才算） */
+    fun downloaded(ctx: Context, rel: AppRelease): File? =
+        apkFile(ctx, rel).takeIf { it.isFile && it.length() > 0 && (rel.size == null || it.length() == rel.size) }
+
+    /** 下载到缓存（先写临时文件，完整了再改名）；旧版本的安装包顺手删掉 */
+    suspend fun download(ctx: Context, rel: AppRelease, onStep: (Step) -> Unit = {}): File = withContext(Dispatchers.IO) {
+        downloaded(ctx, rel)?.let { return@withContext it }
+        val f = apkFile(ctx, rel)
+        f.parentFile?.apply { mkdirs(); listFiles()?.filter { it.name != f.name }?.forEach { it.delete() } }
+        val tmp = File(f.path + ".part")
+        onStep(Step.Connecting)
+        FlightRepo.downloadApp(rel.versionCode, tmp, rel.size) { done, total -> onStep(Step.Downloading(done, total)) }
+        if (rel.size != null && tmp.length() != rel.size) { tmp.delete(); throw CloudException("下载不完整，请重试") }
+        if (!tmp.renameTo(f)) throw CloudException("保存安装包失败")
+        f
+    }
+
+    /** 下载（已下载好就跳过）→ 核对 → 交给系统安装 */
+    suspend fun downloadAndInstall(ctx: Context, rel: AppRelease, onStep: (Step) -> Unit = {}) {
+        val apk = download(ctx, rel, onStep)
+        onStep(Step.Verifying)
+        withContext(Dispatchers.IO) {
             rel.sha256?.let { want ->
-                if (!sha256(f).equals(want, ignoreCase = true)) throw CloudException("下载的安装包校验不对，请重试")
+                if (!sha256(apk).equals(want, ignoreCase = true)) { apk.delete(); throw CloudException("下载的安装包校验不对，请重试") }
             }
-            if (!sameSigner(ctx, f)) throw CloudException("安装包签名和当前 app 不一致，已停止安装")
-            f
+            if (!sameSigner(ctx, apk)) { apk.delete(); throw CloudException("安装包签名和当前 app 不一致，已停止安装") }
         }
         install(ctx, apk)
+        onStep(Step.WaitingForInstaller)
     }
 
     private fun sha256(f: File): String {
