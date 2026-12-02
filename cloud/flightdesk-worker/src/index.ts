@@ -11,6 +11,7 @@ import { airportPlace, fetchForecast, type Place } from "./weather";
 import { resolvePlace } from "./places";
 import { brandRoute } from "./brands";
 import { pollInterval, landingSummary, shouldPin } from "./schedule";
+import { DRIVE_SCOPE, listFolder, pickLatest, downloadFile, type ApkRelease } from "./appupdate";
 
 type D1Database = any;
 
@@ -24,7 +25,8 @@ export interface Env {
   FCM_SERVICE_ACCOUNT?: string; // Firebase 服务账号 JSON（wrangler secret），配置后同时推送到安卓 app
   POLL_MINUTES?: string;     // 起飞前 4 小时内及飞行中的刷新间隔
   DAILY_CALL_LIMIT?: string;
-  AUTO_WATCH?: string;       // 邮件 / 短信里发现的航班直接关注（默认）；"false" 改回等你确认  // 每天最多调用飞常准几次（按北京时间算天）
+  AUTO_WATCH?: string;
+  APP_DRIVE_FOLDER?: string; // 安卓安装包所在的 Google Drive 文件夹 id（共享给 FCM 服务账号即可，不用公开）       // 邮件 / 短信里发现的航班直接关注（默认）；"false" 改回等你确认  // 每天最多调用飞常准几次（按北京时间算天）
 }
 
 export interface Watched { flight: Flight; track: TrackPoint[]; addedAt: string; lastError?: string }
@@ -139,6 +141,11 @@ async function route(req: Request, env: Env): Promise<Response> {
       if (m === "POST" && seg.length === 3 && (seg[2] === "accept" || seg[2] === "ignore")) {
         return json(await resolveMail(env, seg[1], seg[2] === "accept"));
       }
+      break;
+    case "app":
+      // 安卓自动更新：GET /api/app/latest → 最新版信息；GET /api/app/apk?v=<versionCode> → 下载
+      if (m === "GET" && seg[1] === "latest") return json(await latestApp(env));
+      if (m === "GET" && seg[1] === "apk") return await appApk(env, Number(url.searchParams.get("v")));
       break;
     case "test-push":
       return json({ sent: await push(env, "FlightDesk 测试推送", "云端推送已经配置好了 ✈️"), channels: await lastPushChannels(env) });
@@ -464,6 +471,8 @@ async function status(env: Env) {
     pushEnabled: !!env.NTFY_TOPIC || !!parseServiceAccount(env.FCM_SERVICE_ACCOUNT),
     ntfyEnabled: !!env.NTFY_TOPIC,
     fcmEnabled: !!parseServiceAccount(env.FCM_SERVICE_ACCOUNT),
+    serviceAccount: parseServiceAccount(env.FCM_SERVICE_ACCOUNT)?.client_email,
+    appUpdates: !!env.APP_DRIVE_FOLDER && !!parseServiceAccount(env.FCM_SERVICE_ACCOUNT),
     devices: Number((await env.DB.prepare("SELECT COUNT(*) AS n FROM devices").first().catch(() => null))?.n ?? 0),
     callsToday: Number(calls?.v ?? 0),
     dailyCallLimit: Number(env.DAILY_CALL_LIMIT ?? 150),
@@ -520,6 +529,51 @@ async function pushFcm(env: Env, msg: FcmMessage): Promise<number> {
     if (res === "unregistered") await env.DB.prepare("DELETE FROM devices WHERE token = ?").bind(r.token).run();
   }
   return ok;
+}
+
+// ───────────────────────── 安卓自动更新（Google Drive） ─────────────────────────
+
+async function driveToken(env: Env): Promise<string> {
+  const sa = parseServiceAccount(env.FCM_SERVICE_ACCOUNT);
+  if (!sa) throw new HttpError(503, "云端没有配置服务账号，没法读 Google Drive");
+  if (!env.APP_DRIVE_FOLDER) throw new HttpError(503, "云端没有配置安装包文件夹（APP_DRIVE_FOLDER）");
+  return accessToken(sa, {
+    get: async () => {
+      const r = await env.DB.prepare("SELECT v FROM meta WHERE k = 'driveAccessToken'").first();
+      return r ? JSON.parse(r.v) : undefined;
+    },
+    set: v => setMeta(env, "driveAccessToken", JSON.stringify(v)),
+  }, fetch, DRIVE_SCOPE);
+}
+
+/** 最新版信息；文件夹列表缓存 10 分钟，省 Drive 配额 */
+async function latestApp(env: Env, fresh = false): Promise<ApkRelease> {
+  if (!fresh) {
+    const r = await env.DB.prepare("SELECT v FROM meta WHERE k = 'appLatest'").first().catch(() => null);
+    const hit = r ? JSON.parse(r.v) : undefined;
+    if (hit && Date.now() - hit.at < 10 * 60_000) return hit.release;
+  }
+  const files = await listFolder(await driveToken(env), env.APP_DRIVE_FOLDER!);
+  const release = pickLatest(files);
+  if (!release) throw new HttpError(404, "安装包文件夹里没有 FlightDesk-v<版本号>-<版本名>.apk");
+  await setMeta(env, "appLatest", JSON.stringify({ at: Date.now(), release }));
+  return release;
+}
+
+async function appApk(env: Env, versionCode: number): Promise<Response> {
+  let rel = await latestApp(env);
+  if (Number.isFinite(versionCode) && versionCode !== rel.versionCode) rel = await latestApp(env, true);
+  if (Number.isFinite(versionCode) && versionCode !== rel.versionCode) throw new HttpError(404, `没有找到版本 ${versionCode}`);
+  const r = await downloadFile(await driveToken(env), rel.id);
+  if (!r.ok || !r.body) throw new HttpError(502, `从 Google Drive 下载失败 ${r.status}`);
+  const headers: Record<string, string> = {
+    "Content-Type": "application/vnd.android.package-archive",
+    "Content-Disposition": `attachment; filename="${rel.name}"`,
+    "Cache-Control": "no-store",
+  };
+  const len = r.headers.get("Content-Length");
+  if (len) headers["Content-Length"] = len;
+  return new Response(r.body, { headers });
 }
 
 async function lastPushChannels(env: Env) {

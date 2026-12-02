@@ -177,6 +177,10 @@ object FlightRepo {
 
     suspend fun testPush() = api().testPush()
 
+    suspend fun latestApp(): AppRelease = api().latestApp()
+    suspend fun downloadApp(versionCode: Long, dest: java.io.File, size: Long?, onProgress: (Float) -> Unit) =
+        api().downloadApp(versionCode, dest, size, onProgress)
+
     // ───────── 内部 ─────────
 
     private suspend fun setWatched(list: List<Watched>) {

@@ -58,6 +58,35 @@ class CloudApi(baseUrl: String, private val token: String) {
         }
         return send<Added>("POST", "api/mail", body).added
     }
+    /** 自动更新：最新版信息 / 下载安装包到 dest（onProgress 0..1） */
+    suspend fun latestApp(): AppRelease = get("api/app/latest")
+    suspend fun downloadApp(versionCode: Long, dest: java.io.File, size: Long?, onProgress: (Float) -> Unit) = withContext(Dispatchers.IO) {
+        val url = base.newBuilder().addPathSegments("api/app/apk").addQueryParameter("v", versionCode.toString()).build()
+        val req = Request.Builder().url(url).header("Authorization", "Bearer $token").get().build()
+        val resp = try { CLIENT.newCall(req).execute() } catch (e: IOException) { throw CloudException("下载失败：${e.message ?: "网络错误"}") }
+        resp.use {
+            if (!it.isSuccessful) {
+                val msg = runCatching { JSON.decodeFromString<ApiError>(it.body?.string().orEmpty()).error }.getOrNull()
+                throw CloudException(msg ?: "下载失败 ${it.code}", it.code)
+            }
+            val body = it.body ?: throw CloudException("下载失败：没有内容")
+            val total = body.contentLength().takeIf { n -> n > 0 } ?: size ?: -1L
+            body.byteStream().use { input ->
+                dest.outputStream().use { out ->
+                    val buf = ByteArray(64 * 1024)
+                    var done = 0L
+                    while (true) {
+                        val n = input.read(buf)
+                        if (n < 0) break
+                        out.write(buf, 0, n)
+                        done += n
+                        if (total > 0) onProgress((done.toFloat() / total).coerceIn(0f, 1f))
+                    }
+                }
+            }
+        }
+    }
+
     suspend fun testPush() { send<JsonObject>("POST", "api/test-push", null) }
 
     // ───────── 网络 ─────────

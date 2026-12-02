@@ -211,6 +211,16 @@ data class AirportWeather(val summary: String, val tempHigh: String? = null, val
 @Serializable
 data class WeatherDay(val date: String, val summary: String, val tempLow: String? = null, val tempHigh: String? = null)
 
+/** 云端 /api/app/latest：Google Drive 里最新的安装包 */
+@Serializable
+data class AppRelease(
+    val versionCode: Long,
+    val versionName: String,
+    val size: Long? = null,
+    val sha256: String? = null,
+    val name: String? = null,
+)
+
 @Serializable
 data class MailFlight(
     val id: String,

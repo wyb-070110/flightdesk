@@ -63,6 +63,8 @@ import app.flightdesk.data.parseInstant
 import app.flightdesk.push.DeviceRegistrar
 import app.flightdesk.push.PushSetup
 import app.flightdesk.sms.SmsImport
+import app.flightdesk.data.AppRelease
+import app.flightdesk.update.AppUpdate
 import app.flightdesk.util.TimeFmt
 import kotlinx.coroutines.launch
 
@@ -551,6 +553,113 @@ fun SettingsScreen(
         }
     }
 
+    val updateCard: @Composable () -> Unit = {
+        val context = LocalContext.current
+        var checking by remember { mutableStateOf(false) }
+        var release by remember { mutableStateOf<AppRelease?>(null) }
+        var progress by remember { mutableStateOf<Float?>(null) }
+        var updateMsg by remember { mutableStateOf<Pair<Boolean, String>?>(null) }
+
+        Surface(
+            modifier = Modifier.fillMaxWidth(),
+            shape = RoundedCornerShape(24.dp),
+            color = FlightTheme.cardContainer,
+        ) {
+            Column(
+                modifier = Modifier.padding(18.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                Text(text = "应用更新", color = scheme.primary, style = MaterialTheme.typography.titleSmall)
+                StatusRow(label = "当前版本", value = AppUpdate.currentVersionName(context))
+
+                val rel = release
+                if (rel == null) {
+                    FilledTonalButton(
+                        onClick = {
+                            scope.launch {
+                                checking = true
+                                updateMsg = null
+                                try {
+                                    release = AppUpdate.check(context)
+                                    if (release == null) updateMsg = true to "已经是最新版"
+                                } catch (e: Exception) {
+                                    updateMsg = false to (e.message ?: "检查更新失败")
+                                } finally {
+                                    checking = false
+                                }
+                            }
+                        },
+                        enabled = !checking && FlightRepo.config.value.isComplete,
+                        shape = CircleShape,
+                        modifier = Modifier.fillMaxWidth().height(44.dp),
+                    ) {
+                        if (checking) {
+                            CircularProgressIndicator(modifier = Modifier.size(16.dp), strokeWidth = 2.dp)
+                            Spacer(Modifier.width(8.dp))
+                            Text("检查中…", style = MaterialTheme.typography.labelLarge)
+                        } else {
+                            Text("检查更新", style = MaterialTheme.typography.labelLarge)
+                        }
+                    }
+                } else {
+                    val p = progress
+                    Button(
+                        onClick = {
+                            if (!AppUpdate.ensureInstallAllowed(context)) {
+                                updateMsg = false to "请在刚打开的系统设置里允许「安装未知应用」，回来再点一次"
+                                return@Button
+                            }
+                            scope.launch {
+                                progress = 0f
+                                updateMsg = null
+                                try {
+                                    AppUpdate.downloadAndInstall(context, rel) { progress = it }
+                                    updateMsg = true to "下载好了，请在系统弹窗里点「更新」"
+                                } catch (e: Exception) {
+                                    updateMsg = false to (e.message ?: "更新失败")
+                                } finally {
+                                    progress = null
+                                }
+                            }
+                        },
+                        enabled = p == null,
+                        shape = CircleShape,
+                        modifier = Modifier.fillMaxWidth().height(48.dp),
+                    ) {
+                        val mb = rel.size?.let { " · %.1f MB".format(it / 1_048_576f) } ?: ""
+                        Text(
+                            if (p == null) "下载并安装 ${rel.versionName}$mb" else "下载中 ${(p * 100).toInt()}%",
+                            style = MaterialTheme.typography.labelLarge,
+                        )
+                    }
+                }
+
+                updateMsg?.let { (ok, msg) ->
+                    val pair = if (ok) semantic.onTime else semantic.danger
+                    Surface(
+                        modifier = Modifier.fillMaxWidth(),
+                        shape = RoundedCornerShape(14.dp),
+                        color = pair.container,
+                        contentColor = pair.content,
+                    ) {
+                        Text(
+                            text = msg,
+                            style = MaterialTheme.typography.bodySmall.copy(fontWeight = FontWeight.Medium),
+                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
+                        )
+                    }
+                }
+
+                Text(
+                    text = "新版放在 Google Drive「FlightDesk 安装包」文件夹，由云端转发下载，不用公开分享。" +
+                        "后台每 6 小时检查一次，有新版会通知；安装前会核对签名，安卓要求每次在系统弹窗里点一下「更新」。",
+                    color = scheme.onSurfaceVariant,
+                    style = MaterialTheme.typography.bodySmall,
+                )
+            }
+        }
+    }
+
     Scaffold(
         modifier = Modifier.nestedScroll(scrollBehavior.nestedScrollConnection),
         containerColor = Color.Transparent,
@@ -604,6 +713,7 @@ fun SettingsScreen(
                 ) {
                     statusCard()
                     smsCard()
+                    updateCard()
                 }
             }
         } else {
@@ -620,6 +730,7 @@ fun SettingsScreen(
                 statusCard()
                 pushCard()
                 smsCard()
+                updateCard()
                 Spacer(Modifier.height(16.dp))
             }
         }

@@ -59,6 +59,8 @@ npx wrangler d1 execute flightdesk --remote --command "SELECT id, last_error FRO
 | GET/POST | /api/mail | 待确认列表 / Gmail 脚本和安卓短信提交（默认直接关注，`AUTO_WATCH="false"` 改回等确认） |
 | POST | /api/mail/:id/accept 或 /ignore | 关注或忽略 |
 | POST | /api/test-push | 测试推送（ntfy + FCM） |
+| GET | /api/app/latest | 安卓自动更新：Drive 安装包文件夹里版本号最大的 APK（按文件名 `FlightDesk-v<versionCode>-<versionName>.apk`） |
+| GET | /api/app/apk?v= | 下载这个版本的 APK（云端从 Drive 转发） |
 | GET | /api/devices | 已注册的安卓设备（token 只显示首尾） |
 | POST | /api/devices | `{token, name?, platform?}` 安卓 app 注册 FCM token |
 | DELETE | /api/devices/:token | 注销设备 |
@@ -73,6 +75,12 @@ npx wrangler d1 execute flightdesk --remote --command "SELECT id, last_error FRO
 4. `npx wrangler deploy`，打开安卓 app 后它会自动注册；`GET /api/status` 里 `fcmEnabled: true`、`devices` ≥ 1 就通了
 
 FCM 发的是高优先级纯 data 消息，由安卓 app 自己弹通知并刷新桌面小组件。按 Google 的规则，高优先级消息必须带来用户可见的通知，否则会被降级，所以只在航班有变化时才发。
+
+## 安卓自动更新（可选）
+1. Google Cloud 控制台里给 Firebase 项目开启 **Google Drive API**
+2. 把放安装包的 Drive 文件夹**只读共享**给 FCM 服务账号（`GET /api/status` 里的 `serviceAccount`），不用公开
+3. `wrangler.toml` 里填 `APP_DRIVE_FOLDER = "<文件夹 id>"`，`npx wrangler deploy`
+4. 以后发版：把 `FlightDesk-v<versionCode>-<versionName>.apk` 传进这个文件夹即可，手机 6 小时内会收到更新通知
 
 ## 本地开发
 `.dev.vars` 里放测试用的 `API_TOKEN` / `VARIFLIGHT_KEY` / `VARIFLIGHT_URL`，然后 `npm run dev`。

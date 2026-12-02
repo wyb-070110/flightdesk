@@ -47,11 +47,11 @@ function pemToDer(pem: string): ArrayBuffer {
 }
 
 /** 生成服务账号的 JWT 断言（RS256） */
-export async function signJwt(sa: ServiceAccount, nowSec = Math.floor(Date.now() / 1000)): Promise<string> {
+export async function signJwt(sa: ServiceAccount, nowSec = Math.floor(Date.now() / 1000), scope = SCOPE): Promise<string> {
   const header = { alg: "RS256", typ: "JWT" };
   const claims = {
     iss: sa.client_email,
-    scope: SCOPE,
+    scope,
     aud: sa.token_uri || DEFAULT_TOKEN_URI,
     iat: nowSec,
     exp: nowSec + 3600,
@@ -70,11 +70,12 @@ export interface TokenCache {
   set(v: { token: string; exp: number }): Promise<void>;
 }
 
-export async function accessToken(sa: ServiceAccount, cache: TokenCache, fetchImpl: typeof fetch = fetch): Promise<string> {
+/** 换 Google access token；scope 默认 FCM，读 Drive 时传 drive.readonly（各用各的缓存） */
+export async function accessToken(sa: ServiceAccount, cache: TokenCache, fetchImpl: typeof fetch = fetch, scope = SCOPE): Promise<string> {
   const now = Date.now();
   const hit = await cache.get();
   if (hit && hit.exp - now > 5 * 60_000) return hit.token;
-  const assertion = await signJwt(sa);
+  const assertion = await signJwt(sa, Math.floor(now / 1000), scope);
   const r = await fetchImpl(sa.token_uri || DEFAULT_TOKEN_URI, {
     method: "POST",
     headers: { "Content-Type": "application/x-www-form-urlencoded" },
