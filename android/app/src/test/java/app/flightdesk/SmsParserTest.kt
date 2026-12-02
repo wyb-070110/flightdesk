@@ -11,7 +11,13 @@ import java.time.LocalDate
 /** 短信样例都是按航司 / 平台常见格式编的，不含真实姓名、票号 */
 class SmsParserTest {
     private val received = LocalDate.of(2026, 12, 2)
-    private val cities = Cities(mapOf("DAT" to "大同云冈", "WUH" to "武汉天河", "PEK" to "北京首都", "PKX" to "北京大兴", "AKL" to "Auckland"))
+    /** 名字和内置 assets/airports.json 一致 */
+    private val cities = Cities(
+        mapOf(
+            "DAT" to "大同云冈", "WUH" to "武汉天河", "PEK" to "北京首都", "PKX" to "北京大兴", "CAN" to "广州白云",
+            "SZX" to "深圳宝安", "HRB" to "哈尔滨太平", "URC" to "乌鲁木齐地窝堡", "NYC" to "New York",
+        ),
+    )
 
     private fun parse(s: String, sender: String? = "10690000") = SmsParser.parse(s, sender, received, cities)
 
@@ -61,6 +67,19 @@ class SmsParserTest {
             assertEquals("AKL", arr)
             assertEquals("短信 · Air NZ · PVG→AKL · 18:40", summary)
         }
+    }
+
+    @Test fun cityNamesFromBuiltInAirports() {
+        val r = parse("【南方航空】您已购买12月25日CZ6902乌鲁木齐至哈尔滨的航班，10:05起飞。")
+        with(r.single()) {
+            assertEquals("URC", dep)
+            assertEquals("HRB", arr)
+            assertTrue(summary.contains("乌鲁木齐→哈尔滨"))
+        }
+        // 内置库没有中文名的城市：不显示起降，航班号和日期照样识别
+        val u = parse("【国航】您已购买12月25日CA1234北京至延吉航班。")
+        assertEquals("CA1234", u.single().flightNo)
+        assertNull(u.single().arr)
     }
 
     @Test fun ignoresUnrelated() {

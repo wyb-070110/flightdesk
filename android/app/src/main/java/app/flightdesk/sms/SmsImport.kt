@@ -60,7 +60,7 @@ object SmsImport {
     @Volatile private var citiesCache: Cities? = null
     private fun cities(ctx: Context): Cities = citiesCache ?: run {
         Airports.init(ctx)
-        Cities(Airports.byCode.filterValues { it.region in setOf("CN", "HK", "MO", "TW") }.mapValues { it.value.name })
+        Cities(Airports.byCode.mapValues { it.value.name })
             .also { citiesCache = it }
     }
 

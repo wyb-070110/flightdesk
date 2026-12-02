@@ -5,7 +5,7 @@ import java.time.LocalDate
 /**
  * 出票 / 行程短信 → 航班号 + 日期（+ 起降机场）。纯规则，不用 AI，短信原文不出手机。
  * 规则和 Gmail 导入脚本（gmail-import/Code.gs）一致：航班号附近最近的日期；起降地优先认三字码，
- * 其次认"大同-武汉""大同(云冈机场)至武汉"这类中文城市，能唯一对应机场时才填三字码。
+ * 其次认"大同-武汉""大同(云冈机场)至武汉"这类中文城市（用内置机场库的中文名），能唯一对应机场时才填三字码。
  */
 object SmsParser {
     data class Found(
@@ -111,11 +111,11 @@ object SmsParser {
         return out
     }
 
-    /** "成功购买大同" → "大同"：从右往左取最长的已知城市名 */
+    /** "成功购买大同" → "大同"：取结尾处最长的、内置机场库认识的名字 */
     private fun trimLeft(s: String, isCity: (String) -> Boolean): String? =
-        (minOf(s.length, 4) downTo 2).map { s.takeLast(it) }.firstOrNull(isCity)
+        (minOf(s.length, 8) downTo 2).map { s.takeLast(it) }.firstOrNull(isCity)
 
-    /** "武汉天河机场" → "武汉"：从左往右取最长的已知城市名 */
+    /** "武汉天河机场" → "武汉天河"：取开头处最长的、内置机场库认识的名字 */
     private fun trimRight(s: String, isCity: (String) -> Boolean): String? =
-        (minOf(s.length, 4) downTo 2).map { s.take(it) }.firstOrNull(isCity)
+        (minOf(s.length, 8) downTo 2).map { s.take(it) }.firstOrNull(isCity)
 }
