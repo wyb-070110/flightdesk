@@ -219,7 +219,7 @@ struct ContentView: View {
             HStack(spacing: 6) {
                 Image(systemName: "envelope.badge")
                     .foregroundStyle(Color.accentColor)
-                Text("邮件里发现的航班")
+                Text("待确认的航班")
                     .font(.caption.weight(.semibold))
                 Text("\(mail.pending.count)")
                     .font(.caption2.weight(.semibold).monospacedDigit())

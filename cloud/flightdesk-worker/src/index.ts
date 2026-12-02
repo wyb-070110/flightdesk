@@ -358,7 +358,7 @@ async function listMail(env: Env): Promise<MailFlight[]> {
   return (results ?? []).map((r: any) => JSON.parse(r.data));
 }
 
-/** Gmail 脚本提交找到的航班：去重后进待确认列表，并推送一条通知 */
+/** Gmail 脚本 / 安卓短信导入提交找到的航班：去重后进待确认列表，并推送一条通知 */
 async function receiveMail(env: Env, flights: any[]): Promise<{ added: number }> {
   let added = 0;
   for (const raw of flights.slice(0, 50)) {
@@ -376,7 +376,8 @@ async function receiveMail(env: Env, flights: any[]): Promise<{ added: number }>
     if (r.meta?.changes) {
       added++;
       const route = mf.dep && mf.arr ? ` ${mf.dep}→${mf.arr}` : "";
-      await push(env, `邮件里发现航班 ${flightNo}`, `${date}${route}\n在 FlightDesk 里确认关注`, 3, { type: "mail", mailId: id });
+      const where = mf.source === "sms" ? "短信" : "邮件";
+      await push(env, `${where}里发现航班 ${flightNo}`, `${date}${route}\n在 FlightDesk 里确认关注`, 3, { type: "mail", mailId: id });
     }
   }
   return { added };

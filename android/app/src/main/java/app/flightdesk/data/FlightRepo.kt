@@ -158,6 +158,9 @@ object FlightRepo {
 
     // ───────── 邮件待确认 ─────────
 
+    /** 短信里识别到的航班 → 云端待确认（返回新加入的数量） */
+    suspend fun submitFound(items: List<Map<String, String?>>): Int = api().submitMail(items)
+
     suspend fun resolveMail(m: MailFlight, accept: Boolean) {
         try {
             api().resolveMail(m.id, accept)

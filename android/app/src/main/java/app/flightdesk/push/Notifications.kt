@@ -23,8 +23,8 @@ object Notifications {
             },
         )
         nm.createNotificationChannel(
-            NotificationChannel(CHANNEL_MAIL, "邮件里发现的航班", NotificationManager.IMPORTANCE_DEFAULT).apply {
-                description = "Gmail 出票邮件里识别到的新航班，等你确认关注"
+            NotificationChannel(CHANNEL_MAIL, "邮件 / 短信里发现的航班", NotificationManager.IMPORTANCE_DEFAULT).apply {
+                description = "Gmail 出票邮件或出票短信里识别到的新航班，等你确认关注"
             },
         )
     }

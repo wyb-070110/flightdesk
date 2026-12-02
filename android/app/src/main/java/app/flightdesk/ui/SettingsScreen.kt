@@ -1,5 +1,10 @@
 package app.flightdesk.ui
 
+import android.content.Intent
+import android.net.Uri
+import android.provider.Settings
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -57,6 +62,7 @@ import app.flightdesk.data.FlightRepo
 import app.flightdesk.data.parseInstant
 import app.flightdesk.push.DeviceRegistrar
 import app.flightdesk.push.PushSetup
+import app.flightdesk.sms.SmsImport
 import app.flightdesk.util.TimeFmt
 import kotlinx.coroutines.launch
 
@@ -409,6 +415,142 @@ fun SettingsScreen(
         }
     }
 
+    val smsCard: @Composable () -> Unit = {
+        val context = LocalContext.current
+        var enabled by remember { mutableStateOf(SmsImport.isEnabled(context) && SmsImport.hasPermission(context)) }
+        var scanning by remember { mutableStateOf(false) }
+        var smsResult by remember { mutableStateOf<Pair<Boolean, String>?>(null) }
+        var denied by remember { mutableStateOf(false) }
+
+        fun scan() {
+            scope.launch {
+                scanning = true
+                smsResult = null
+                try {
+                    val r = SmsImport.scanInbox(context)
+                    smsResult = true to when {
+                        r.found == 0 -> "最近 60 天的短信里没有找到还没起飞的航班。以后收到出票短信会自动识别。"
+                        r.added > 0 -> "找到 ${r.found} 个航班，${r.added} 个已放进首页「待确认的航班」"
+                        else -> "找到 ${r.found} 个航班，之前都已放进过待确认或已经关注，没有新的"
+                    }
+                } catch (e: Exception) {
+                    smsResult = false to (e.message ?: "扫描短信失败")
+                } finally {
+                    scanning = false
+                }
+            }
+        }
+
+        val launcher = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { res ->
+            if (res.values.all { it }) {
+                denied = false
+                SmsImport.setEnabled(context, true)
+                enabled = true
+                scan()
+            } else {
+                denied = true
+            }
+        }
+
+        Surface(
+            modifier = Modifier.fillMaxWidth(),
+            shape = RoundedCornerShape(24.dp),
+            color = FlightTheme.cardContainer,
+        ) {
+            Column(
+                modifier = Modifier.padding(18.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                Text(
+                    text = "短信导入",
+                    color = scheme.primary,
+                    style = MaterialTheme.typography.titleSmall,
+                )
+                StatusRow(
+                    label = "识别出票短信",
+                    value = if (enabled) "已开启" else "未开启",
+                    valueColor = if (enabled) semantic.onTime.content else scheme.onSurfaceVariant,
+                )
+
+                if (!enabled) {
+                    Button(
+                        onClick = { launcher.launch(SmsImport.PERMISSIONS) },
+                        shape = CircleShape,
+                        modifier = Modifier.fillMaxWidth().height(48.dp),
+                    ) {
+                        Text("开启短信识别", style = MaterialTheme.typography.labelLarge)
+                    }
+                } else {
+                    FilledTonalButton(
+                        onClick = { scan() },
+                        enabled = !scanning && FlightRepo.config.value.isComplete,
+                        shape = CircleShape,
+                        modifier = Modifier.fillMaxWidth().height(44.dp),
+                    ) {
+                        if (scanning) {
+                            CircularProgressIndicator(modifier = Modifier.size(16.dp), strokeWidth = 2.dp)
+                            Spacer(Modifier.width(8.dp))
+                            Text("扫描中…", style = MaterialTheme.typography.labelLarge)
+                        } else {
+                            Text("重新扫描最近 60 天短信", style = MaterialTheme.typography.labelLarge)
+                        }
+                    }
+                    FilledTonalButton(
+                        onClick = { SmsImport.setEnabled(context, false); enabled = false; smsResult = null },
+                        shape = CircleShape,
+                        modifier = Modifier.fillMaxWidth().height(44.dp),
+                    ) {
+                        Text("关闭短信识别", style = MaterialTheme.typography.labelLarge)
+                    }
+                }
+
+                if (denied) {
+                    Text(
+                        text = "没有拿到短信权限。三星等手机对不是从应用商店安装的 app 会限制短信权限：" +
+                            "打开「应用信息」→ 右上角「⋮」→「允许受限设置」，再回来点「开启短信识别」。",
+                        color = semantic.warning.content,
+                        style = MaterialTheme.typography.bodySmall,
+                    )
+                    FilledTonalButton(
+                        onClick = {
+                            context.startActivity(
+                                Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", context.packageName, null))
+                                    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
+                            )
+                        },
+                        shape = CircleShape,
+                        modifier = Modifier.fillMaxWidth().height(44.dp),
+                    ) {
+                        Text("打开应用信息", style = MaterialTheme.typography.labelLarge)
+                    }
+                }
+
+                smsResult?.let { (ok, msg) ->
+                    val pair = if (ok) semantic.onTime else semantic.danger
+                    Surface(
+                        modifier = Modifier.fillMaxWidth(),
+                        shape = RoundedCornerShape(14.dp),
+                        color = pair.container,
+                        contentColor = pair.content,
+                    ) {
+                        Text(
+                            text = msg,
+                            style = MaterialTheme.typography.bodySmall.copy(fontWeight = FontWeight.Medium),
+                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
+                        )
+                    }
+                }
+
+                Text(
+                    text = "收到航司或订票平台的出票短信时，用固定规则找出航班号、日期和起降城市（不用 AI），" +
+                        "放进首页「待确认的航班」，点一下就关注。短信原文不出手机，只上传航班号、日期、起降地。",
+                    color = scheme.onSurfaceVariant,
+                    style = MaterialTheme.typography.bodySmall,
+                )
+            }
+        }
+    }
+
     Scaffold(
         modifier = Modifier.nestedScroll(scrollBehavior.nestedScrollConnection),
         containerColor = Color.Transparent,
@@ -461,6 +603,7 @@ fun SettingsScreen(
                     verticalArrangement = Arrangement.spacedBy(16.dp),
                 ) {
                     statusCard()
+                    smsCard()
                 }
             }
         } else {
@@ -476,6 +619,7 @@ fun SettingsScreen(
                 connectionCard()
                 statusCard()
                 pushCard()
+                smsCard()
                 Spacer(Modifier.height(16.dp))
             }
         }

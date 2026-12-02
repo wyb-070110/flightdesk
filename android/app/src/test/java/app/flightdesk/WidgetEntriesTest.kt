@@ -15,11 +15,12 @@ class WidgetEntriesTest {
 
     @Test fun manifestHasThreeWidgetReceivers() {
         val receivers = doc(File(main, "AndroidManifest.xml")).getElementsByTagName("receiver")
-        val map = (0 until receivers.length).associate { i ->
+        // 只看小组件（带 appwidget meta-data 的），短信等其他 receiver 不算
+        val map = (0 until receivers.length).mapNotNull { i ->
             val r = receivers.item(i) as org.w3c.dom.Element
-            val meta = r.getElementsByTagName("meta-data").item(0) as org.w3c.dom.Element
+            val meta = r.getElementsByTagName("meta-data").item(0) as? org.w3c.dom.Element ?: return@mapNotNull null
             r.getAttributeNS(ns, "name") to meta.getAttributeNS(ns, "resource")
-        }
+        }.toMap()
         assertEquals(
             mapOf(
                 ".widget.FlightWidgetSmallReceiver" to "@xml/flight_widget_small_info",

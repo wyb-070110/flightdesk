@@ -48,6 +48,16 @@ class CloudApi(baseUrl: String, private val token: String) {
     suspend fun resolveMail(id: String, accept: Boolean) {
         send<JsonObject>("POST", "api/mail/$id/${if (accept) "accept" else "ignore"}", null)
     }
+    /** 短信识别到的航班交给云端（和 Gmail 脚本同一个接口），返回新加入待确认的数量 */
+    @Serializable private data class Added(val added: Int = 0)
+    suspend fun submitMail(items: List<Map<String, String?>>): Int {
+        val body = buildJsonObject {
+            put("flights", kotlinx.serialization.json.JsonArray(items.map { m ->
+                buildJsonObject { m.forEach { (k, v) -> if (v != null) put(k, v) } }
+            }))
+        }
+        return send<Added>("POST", "api/mail", body).added
+    }
     suspend fun testPush() { send<JsonObject>("POST", "api/test-push", null) }
 
     // ───────── 网络 ─────────

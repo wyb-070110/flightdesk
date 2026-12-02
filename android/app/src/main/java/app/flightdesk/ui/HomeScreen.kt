@@ -251,7 +251,7 @@ fun HomeScreen(
                     }
                 }
 
-                // 邮件里发现的航班
+                // 邮件 / 短信里发现的航班，等确认
                 if (mail.isNotEmpty()) {
                     item(key = "mail_section") {
                         Surface(
@@ -274,7 +274,7 @@ fun HomeScreen(
                                         modifier = Modifier.size(18.dp),
                                     )
                                     Text(
-                                        text = "邮件里发现的航班",
+                                        text = "待确认的航班",
                                         color = scheme.onSurface,
                                         style = MaterialTheme.typography.titleSmall,
                                     )
@@ -305,7 +305,7 @@ fun HomeScreen(
                                                 try {
                                                     FlightRepo.resolveMail(m, accept)
                                                 } catch (e: Exception) {
-                                                    localError = e.message ?: "处理邮件航班失败"
+                                                    localError = e.message ?: "处理待确认航班失败"
                                                 } finally {
                                                     resolvingIds = resolvingIds - m.id
                                                 }
@@ -490,8 +490,9 @@ private fun MailFlightRow(
     val dateLabel = remember(item.date) {
         runCatching { TimeFmt.dateLabel(LocalDate.parse(item.date)) }.getOrDefault(item.date)
     }
-    val routeText = remember(item.dep, item.arr) {
-        if (!item.dep.isNullOrBlank() || !item.arr.isNullOrBlank()) {
+    val routeText = remember(item.dep, item.arr, item.source) {
+        // 短信的摘要里已经写了起降城市，不再重复显示三字码
+        if (item.source != "sms" && (!item.dep.isNullOrBlank() || !item.arr.isNullOrBlank())) {
             "${item.dep ?: "?"} → ${item.arr ?: "?"}"
         } else {
             null
@@ -524,6 +525,8 @@ private fun MailFlightRow(
                 if (routeText != null) {
                     Text(
                         text = routeText,
+                        maxLines = 1,
+                        softWrap = false,
                         color = scheme.primary,
                         style = MaterialTheme.typography.labelSmall.merge(TnumStyle).copy(fontWeight = FontWeight.SemiBold),
                     )
@@ -534,7 +537,7 @@ private fun MailFlightRow(
                     text = item.subject,
                     color = scheme.onSurfaceVariant,
                     style = MaterialTheme.typography.bodySmall,
-                    maxLines = 1,
+                    maxLines = 2,
                     overflow = TextOverflow.Ellipsis,
                 )
             }
