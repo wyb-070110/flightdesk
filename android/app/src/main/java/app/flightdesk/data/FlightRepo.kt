@@ -161,14 +161,18 @@ object FlightRepo {
     /** 短信里识别到的航班 → 云端待确认（返回新加入的数量） */
     suspend fun submitFound(items: List<Map<String, String?>>): Int = api().submitMail(items)
 
+    /**
+     * 关注 / 忽略一条待确认航班。失败时抛出，由界面显示在这一条下面；
+     * 云端已经没有这一条（别处处理过）就直接从列表里拿掉并同步。
+     */
     suspend fun resolveMail(m: MailFlight, accept: Boolean) {
         try {
             api().resolveMail(m.id, accept)
-            _mail.update { list -> list.filterNot { it.id == m.id } }
-            if (accept) sync()
-        } catch (e: Exception) {
-            _error.value = "${m.flightNo}：${e.message}"
+        } catch (e: CloudException) {
+            if (e.status != 404 || e.message?.contains("待确认列表里没有") != true) throw e
         }
+        _mail.update { list -> list.filterNot { it.id == m.id } }
+        if (accept) sync() else runCatching { sync() }
     }
 
     suspend fun testPush() = api().testPush()

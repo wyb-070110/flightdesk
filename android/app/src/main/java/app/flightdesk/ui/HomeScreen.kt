@@ -85,6 +85,7 @@ fun HomeScreen(
     val scope = rememberCoroutineScope()
     var resolvingIds by remember { mutableStateOf(setOf<String>()) }
     var localError by remember { mutableStateOf<String?>(null) }
+    var mailErrors by remember { mutableStateOf<Map<String, String>>(emptyMap()) }
 
     val scrollBehavior = TopAppBarDefaults.exitUntilCollapsedScrollBehavior(rememberTopAppBarState())
 
@@ -298,14 +299,16 @@ fun HomeScreen(
                                     MailFlightRow(
                                         item = m,
                                         busy = m.id in resolvingIds,
+                                        error = mailErrors[m.id],
                                         onResolve = { accept ->
                                             scope.launch {
                                                 resolvingIds = resolvingIds + m.id
-                                                localError = null
+                                                mailErrors = mailErrors - m.id
                                                 try {
                                                     FlightRepo.resolveMail(m, accept)
                                                 } catch (e: Exception) {
-                                                    localError = e.message ?: "处理待确认航班失败"
+                                                    // 错误就显示在这一条下面（顶部提示条可能在屏幕外，看起来像没反应）
+                                                    mailErrors = mailErrors + (m.id to (e.message ?: "处理失败，请稍后再试"))
                                                 } finally {
                                                     resolvingIds = resolvingIds - m.id
                                                 }
@@ -484,6 +487,7 @@ private fun ErrorBanner(message: String, onDismiss: () -> Unit) {
 private fun MailFlightRow(
     item: MailFlight,
     busy: Boolean,
+    error: String? = null,
     onResolve: (Boolean) -> Unit,
 ) {
     val scheme = MaterialTheme.colorScheme
@@ -539,6 +543,13 @@ private fun MailFlightRow(
                     style = MaterialTheme.typography.bodySmall,
                     maxLines = 2,
                     overflow = TextOverflow.Ellipsis,
+                )
+            }
+            if (error != null) {
+                Text(
+                    text = error,
+                    color = scheme.error,
+                    style = MaterialTheme.typography.bodySmall.copy(fontWeight = FontWeight.Medium),
                 )
             }
         }
