@@ -110,8 +110,8 @@ fun SettingsScreen(
             ) {
                 Text(
                     text = "云端连接",
-                    color = scheme.primary,
-                    style = MaterialTheme.typography.titleSmall,
+                    color = FlightTheme.muted,
+                    style = MaterialTheme.typography.labelLarge,
                 )
 
                 OutlinedTextField(
@@ -226,8 +226,8 @@ fun SettingsScreen(
                 ) {
                     Text(
                         text = "云端状态",
-                        color = scheme.primary,
-                        style = MaterialTheme.typography.titleSmall,
+                        color = FlightTheme.muted,
+                        style = MaterialTheme.typography.labelLarge,
                     )
 
                     val dividerColor = scheme.outlineVariant.copy(alpha = 0.45f)
@@ -291,8 +291,8 @@ fun SettingsScreen(
             ) {
                 Text(
                     text = "消息推送（Google FCM）",
-                    color = scheme.primary,
-                    style = MaterialTheme.typography.titleSmall,
+                    color = FlightTheme.muted,
+                    style = MaterialTheme.typography.labelLarge,
                 )
 
                 StatusRow(
@@ -465,8 +465,8 @@ fun SettingsScreen(
             ) {
                 Text(
                     text = "短信导入",
-                    color = scheme.primary,
-                    style = MaterialTheme.typography.titleSmall,
+                    color = FlightTheme.muted,
+                    style = MaterialTheme.typography.labelLarge,
                 )
                 StatusRow(
                     label = "识别出票短信",
@@ -569,7 +569,7 @@ fun SettingsScreen(
                 modifier = Modifier.padding(18.dp),
                 verticalArrangement = Arrangement.spacedBy(12.dp),
             ) {
-                Text(text = "应用更新", color = scheme.primary, style = MaterialTheme.typography.titleSmall)
+                Text(text = "应用更新", color = FlightTheme.muted, style = MaterialTheme.typography.labelLarge)
                 StatusRow(label = "当前版本", value = AppUpdate.currentVersionName(context))
 
                 val rel = release

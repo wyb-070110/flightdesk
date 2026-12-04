@@ -1,5 +1,6 @@
 package app.flightdesk.ui
 
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -85,7 +86,21 @@ fun FlightDeskAdaptiveShell(startFlightId: String? = null) {
         if (!isExpanded) {
             // ───────── 副屏 / 折叠态：单栏导航栈 ─────────
             val nav = rememberNavController()
-            NavHost(navController = nav, startDestination = "home") {
+            NavHost(
+                navController = nav,
+                startDestination = "home",
+                // 进入页面从右侧轻推入并淡入，返回时反向；比默认的慢速淡入淡出更利落
+                enterTransition = {
+                    androidx.compose.animation.slideInHorizontally(androidx.compose.animation.core.tween(280)) { it / 5 } +
+                        androidx.compose.animation.fadeIn(androidx.compose.animation.core.tween(220))
+                },
+                exitTransition = { androidx.compose.animation.fadeOut(androidx.compose.animation.core.tween(180)) },
+                popEnterTransition = { androidx.compose.animation.fadeIn(androidx.compose.animation.core.tween(220)) },
+                popExitTransition = {
+                    androidx.compose.animation.slideOutHorizontally(androidx.compose.animation.core.tween(240)) { it / 5 } +
+                        androidx.compose.animation.fadeOut(androidx.compose.animation.core.tween(200))
+                },
+            ) {
                 composable("home") {
                     HomeScreen(
                         onOpenFlight = { id ->
@@ -155,8 +170,8 @@ fun FlightDeskAdaptiveShell(startFlightId: String? = null) {
                         FloatingActionButton(
                             onClick = { activeTab = MainTab.SEARCH },
                             shape = RoundedCornerShape(18.dp),
-                            containerColor = scheme.primaryContainer,
-                            contentColor = scheme.onPrimaryContainer,
+                            containerColor = scheme.primary,
+                            contentColor = scheme.onPrimary,
                         ) {
                             Icon(
                                 imageVector = Icons.Rounded.Search,
@@ -229,11 +244,22 @@ fun FlightDeskAdaptiveShell(startFlightId: String? = null) {
                                 ) {
                                     val detailId = selectedFlightId?.takeIf { id -> watched.any { it.id == id } }
                                     if (detailId != null) {
-                                        DetailScreen(
-                                            id = detailId,
-                                            onBack = { selectedFlightId = null },
-                                            showBackButton = false,
-                                        )
+                                        // 换航班时右栏轻微上移淡入
+                                        androidx.compose.animation.AnimatedContent(
+                                            targetState = detailId,
+                                            transitionSpec = {
+                                                (androidx.compose.animation.fadeIn(androidx.compose.animation.core.tween(240)) +
+                                                    androidx.compose.animation.slideInVertically(androidx.compose.animation.core.tween(280)) { it / 14 }) togetherWith
+                                                    androidx.compose.animation.fadeOut(androidx.compose.animation.core.tween(140))
+                                            },
+                                            label = "detailPane",
+                                        ) { id ->
+                                            DetailScreen(
+                                                id = id,
+                                                onBack = { selectedFlightId = null },
+                                                showBackButton = false,
+                                            )
+                                        }
                                     } else {
                                         DetailEmptyPane(
                                             hasFlights = watched.isNotEmpty(),

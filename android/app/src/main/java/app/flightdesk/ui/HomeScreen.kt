@@ -136,7 +136,7 @@ fun HomeScreen(
                 },
                 colors = TopAppBarDefaults.largeTopAppBarColors(
                     containerColor = androidx.compose.ui.graphics.Color.Transparent,
-                    scrolledContainerColor = scheme.surfaceContainer.copy(alpha = 0.92f),
+                    scrolledContainerColor = FlightTheme.pageBackground,
                     titleContentColor = scheme.onSurface,
                 ),
                 scrollBehavior = scrollBehavior,
@@ -147,8 +147,8 @@ fun HomeScreen(
                 ExtendedFloatingActionButton(
                     onClick = onSearch,
                     shape = CircleShape,
-                    containerColor = scheme.primaryContainer,
-                    contentColor = scheme.onPrimaryContainer,
+                    containerColor = scheme.primary,
+                    contentColor = scheme.onPrimary,
                     icon = {
                         Icon(
                             imageVector = Icons.Rounded.Search,
@@ -184,7 +184,7 @@ fun HomeScreen(
             LazyColumn(
                 modifier = Modifier.fillMaxSize(),
                 contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 96.dp),
-                verticalArrangement = Arrangement.spacedBy(12.dp),
+                verticalArrangement = Arrangement.spacedBy(14.dp),
             ) {
                 // 云端错误提示条
                 val activeError = repoError ?: localError
@@ -255,46 +255,14 @@ fun HomeScreen(
                 // 邮件 / 短信里发现的航班，等确认
                 if (mail.isNotEmpty()) {
                     item(key = "mail_section") {
-                        Surface(
-                            modifier = Modifier.fillMaxWidth(),
-                            shape = RoundedCornerShape(24.dp),
-                            color = FlightTheme.cardContainer,
+                        Sheet(
+                            title = "待确认的航班 · ${mail.size}",
+                            modifier = Modifier.animateItem(),
                         ) {
-                            Column(
-                                modifier = Modifier.padding(18.dp),
-                                verticalArrangement = Arrangement.spacedBy(12.dp),
-                            ) {
-                                Row(
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                                ) {
-                                    Icon(
-                                        imageVector = Icons.Rounded.Email,
-                                        contentDescription = null,
-                                        tint = scheme.primary,
-                                        modifier = Modifier.size(18.dp),
-                                    )
-                                    Text(
-                                        text = "待确认的航班",
-                                        color = scheme.onSurface,
-                                        style = MaterialTheme.typography.titleSmall,
-                                    )
-                                    Surface(
-                                        shape = CircleShape,
-                                        color = scheme.secondaryContainer,
-                                        contentColor = scheme.onSecondaryContainer,
-                                    ) {
-                                        Text(
-                                            text = "${mail.size}",
-                                            style = MaterialTheme.typography.labelSmall.merge(TnumStyle),
-                                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp),
-                                        )
-                                    }
-                                }
-
+                            Column {
                                 mail.forEachIndexed { idx, m ->
                                     if (idx > 0) {
-                                        HorizontalDivider(color = scheme.outlineVariant.copy(alpha = 0.5f))
+                                        HorizontalDivider(thickness = 0.8.dp, color = FlightTheme.hairline)
                                     }
                                     MailFlightRow(
                                         item = m,
@@ -326,7 +294,7 @@ fun HomeScreen(
                     item(key = "empty_watched") {
                         Surface(
                             modifier = Modifier.fillMaxWidth(),
-                            shape = RoundedCornerShape(24.dp),
+                            shape = RoundedCornerShape(22.dp),
                             color = FlightTheme.cardContainer,
                         ) {
                             Column(
@@ -371,8 +339,8 @@ fun HomeScreen(
                     }
                 } else {
                     items(watchedGroups, key = { it.first().first.id }) { group ->
-                        // 同一中转行程组内 spacing = 0，使中转小条紧贴上下两张行程卡且固定比例不变
-                        Column(verticalArrangement = Arrangement.spacedBy(0.dp)) {
+                        // 同一中转行程组：两张票之间夹一行中转提示
+                        Column(modifier = Modifier.animateItem()) {
                             group.forEach { (w, transfer) ->
                                 if (transfer != null) {
                                     TransferConnector(info = transfer)
@@ -427,24 +395,15 @@ fun HomeScreen(
                             append(s.dailyCallLimit)
                         }
                     }
-                    Box(
+                    Text(
+                        text = footerText,
+                        color = FlightTheme.muted,
+                        style = MaterialTheme.typography.labelSmall.merge(TnumStyle),
+                        textAlign = TextAlign.Center,
                         modifier = Modifier
                             .fillMaxWidth()
                             .padding(top = 6.dp),
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        Surface(
-                            shape = CircleShape,
-                            color = scheme.surfaceContainerHigh,
-                        ) {
-                            Text(
-                                text = footerText,
-                                color = scheme.onSurfaceVariant,
-                                style = MaterialTheme.typography.labelSmall.merge(TnumStyle),
-                                modifier = Modifier.padding(horizontal = 14.dp, vertical = 6.dp),
-                            )
-                        }
-                    }
+                    )
                 }
             }
         }
@@ -563,7 +522,7 @@ private fun MailFlightRow(
             )
         } else {
             Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                FilledTonalButton(
+                androidx.compose.material3.TextButton(
                     onClick = { onResolve(false) },
                     contentPadding = PaddingValues(horizontal = 12.dp, vertical = 4.dp),
                     shape = CircleShape,

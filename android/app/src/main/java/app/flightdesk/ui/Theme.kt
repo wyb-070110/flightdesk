@@ -29,6 +29,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -115,20 +116,36 @@ object FlightTheme {
             MaterialTheme.colorScheme.surfaceContainerLow
         }
 
+    /** 登机牌纸面：不透明，浅色纯白、深色石墨 */
     val cardContainer: Color
-        @Composable get() = if (semantic.isDark) {
-            MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.88f)
-        } else {
-            MaterialTheme.colorScheme.surfaceContainerLowest.copy(alpha = 0.92f)
-        }
+        @Composable get() = if (semantic.isDark) Color(0xFF1B1F27) else Color.White
 
+    /** 纸面上的次级底色（表格行、输入框等） */
     val innerContainer: Color
-        @Composable get() = if (semantic.isDark) {
-            MaterialTheme.colorScheme.surfaceContainerHighest.copy(alpha = 0.85f)
-        } else {
-            MaterialTheme.colorScheme.surfaceContainerLow.copy(alpha = 0.90f)
-        }
+        @Composable get() = if (semantic.isDark) Color(0xFF242934) else Color(0xFFF3F5F9)
+
+    /** 发丝分隔线 */
+    val hairline: Color
+        @Composable get() = if (semantic.isDark) Color(0xFF323845) else Color(0xFFE6E9F0)
+
+    /** 次要文字（标签） */
+    val muted: Color
+        @Composable get() = if (semantic.isDark) Color(0xFF9AA1B0) else Color(0xFF7A8191)
 }
+
+/** 窄体字：机场三字码、时刻等"票面数字"，用系统自带的 Roboto Condensed，不额外下载字体 */
+val CondensedFamily: FontFamily = FontFamily(android.graphics.Typeface.create("sans-serif-condensed", android.graphics.Typeface.NORMAL))
+
+/** 窄体粗体：系统字体族里直接取粗体，Compose 给 Typeface 字体族设 FontWeight 不生效 */
+val CondensedBoldFamily: FontFamily = FontFamily(
+    android.graphics.Typeface.create(android.graphics.Typeface.create("sans-serif-condensed", android.graphics.Typeface.NORMAL), 700, false),
+)
+
+/** 票面数字样式（三字码、时刻） */
+val TicketDigits = TextStyle(
+    fontFamily = CondensedBoldFamily,
+    fontFeatureSettings = "tnum",
+)
 
 /**
  * 全屏动态氛围背景：浅色模式用云海晴空 (bg_app_light)，深色模式用大圆航图 (bg_app_dark)，
@@ -321,7 +338,8 @@ private val ExpressiveTypography = Typography(
 @Composable
 fun FlightDeskTheme(
     darkTheme: Boolean = isSystemInDarkTheme(),
-    dynamicColor: Boolean = true,
+    // 不跟随壁纸取色：登机牌风格需要固定的纸白和墨蓝，否则会被壁纸染成灰蓝色
+    dynamicColor: Boolean = false,
     content: @Composable () -> Unit,
 ) {
     val context = LocalContext.current

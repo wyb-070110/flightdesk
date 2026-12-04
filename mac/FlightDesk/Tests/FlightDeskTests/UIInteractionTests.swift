@@ -148,9 +148,11 @@ final class UIInteractionTests: XCTestCase {
             print(String(format: "Click ptFromTop=%3d (winY=%5.1f) -> nowSelected=%@", ptFromTop, winY, code))
         }
 
-        // Now select Card 3 first, then click near BOTH top edge (+10pt) and bottom edge (-10pt) of Card 0's visual pixels!
+        // Now select another card first (whichever sits 400pt down; cards are taller since the boarding-pass redesign),
+        // then click near BOTH top edge (+10pt) and bottom edge (-10pt) of Card 0's visual pixels!
         click(in: window, at: NSPoint(x: 235, y: window.frame.height - 400))
-        XCTAssertEqual(currentSelectedID, f3.id)
+        XCTAssertNotEqual(currentSelectedID, f0.id)
+        _ = f3
 
         // Click near BOTTOM of Card 0: previously this wrongly hit Card 1 when shifted upward!
         let card0BottomClickFromTop = card0VisualRange.upperBound - 10.0

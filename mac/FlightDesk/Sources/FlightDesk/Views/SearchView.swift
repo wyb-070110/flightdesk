@@ -185,9 +185,9 @@ struct SearchView: View {
                 VStack(alignment: .leading, spacing: 6) {
                     HStack(spacing: 8) {
                         Text(flight.flightNo)
-                            .font(.headline.monospacedDigit())
+                            .font(.ticket(18))
 
-                        if let airline = flight.airline, !airline.isEmpty {
+                        if let airline = shortAirline(flight.airline) {
                             Text(airline)
                                 .font(.subheadline)
                                 .foregroundStyle(.secondary)
@@ -202,7 +202,7 @@ struct SearchView: View {
                         VStack(alignment: .leading, spacing: 2) {
                             Text(TimeFmt.hm(flight.departure.best, flight.origin.timeZone,
                                             relativeTo: flight.departure.planned, flight.origin.timeZone))
-                                .font(.title3.weight(.semibold).monospacedDigit())
+                                .font(.ticket(22))
                             Text("\(TimeFmt.dateLabel(flight.departure.planned ?? flight.departure.best, flight.origin.timeZone)) · \(flight.origin.displayName) \(flight.origin.code)\(terminalSuffix(flight.origin.terminal))")
                                 .font(.caption)
                                 .foregroundStyle(.secondary)
@@ -216,7 +216,7 @@ struct SearchView: View {
                         VStack(alignment: .leading, spacing: 2) {
                             Text(TimeFmt.hm(flight.arrival.best, flight.destination.timeZone,
                                             relativeTo: flight.departure.planned, flight.origin.timeZone))
-                                .font(.title3.weight(.semibold).monospacedDigit())
+                                .font(.ticket(22))
                             Text("\(TimeFmt.dateLabel(flight.arrival.best, flight.destination.timeZone)) · \(flight.destination.displayName) \(flight.destination.code)\(terminalSuffix(flight.destination.terminal))")
                                 .font(.caption)
                                 .foregroundStyle(.secondary)

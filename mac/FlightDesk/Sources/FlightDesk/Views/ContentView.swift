@@ -42,27 +42,28 @@ struct ContentView: View {
             sidebarContent
                 .frame(width: sidebarWidth)
                 .frame(maxHeight: .infinity)
-                .background {
-                    ZStack {
-                        Color(nsColor: .windowBackgroundColor)
-                        Rectangle().fill(.ultraThinMaterial)
-                    }
-                    .ignoresSafeArea()
-                }
 
             sidebarResizeDivider
 
-            Group {
+            ZStack {
                 if let flightID = selectedFlightID {
+                    // 切换航班时右侧轻微上移淡入
                     FlightDetailView(flightID: flightID)
+                        .id(flightID)
+                        .transition(.asymmetric(
+                            insertion: .opacity.combined(with: .offset(y: 10)),
+                            removal: .opacity
+                        ))
                 } else {
                     SearchView()
+                        .transition(.opacity)
                 }
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
-            .background { MacAtmosphericBackdrop() }
+            .animation(.spring(response: 0.32, dampingFraction: 0.9), value: selectedFlightID)
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .background { MacAtmosphericBackdrop() }
         .onAppear { autoSelectIfNeeded() }
         .onChange(of: store.upcoming.map(\.id)) { _, _ in autoSelectIfNeeded() }
         .onChange(of: selectedFlightID) { _, newValue in onSelectionChange?(newValue) }
@@ -221,11 +222,9 @@ struct ContentView: View {
                     .foregroundStyle(Color.accentColor)
                 Text("待确认的航班")
                     .font(.caption.weight(.semibold))
-                Text("\(mail.pending.count)")
-                    .font(.caption2.weight(.semibold).monospacedDigit())
-                    .padding(.horizontal, 6)
-                    .padding(.vertical, 1)
-                    .background(Color.accentColor.opacity(0.18), in: Capsule())
+                Text("· \(mail.pending.count)")
+                    .font(.caption.weight(.semibold).monospacedDigit())
+                    .foregroundStyle(Color.ticketMuted)
                 Spacer()
             }
             ForEach(mail.pending) { f in
@@ -240,7 +239,8 @@ struct ContentView: View {
         }
         .padding(12)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(Color.accentColor.opacity(0.08), in: RoundedRectangle(cornerRadius: MacRadius.card, style: .continuous))
+        .background(Color.ticketPaper, in: RoundedRectangle(cornerRadius: MacRadius.card, style: .continuous))
+        .shadow(color: .black.opacity(0.05), radius: 8, y: 3)
     }
 
     private func mailRow(_ f: MailFlight) -> some View {
@@ -278,80 +278,59 @@ struct ContentView: View {
             }
             .disabled(busy)
         }
-        .padding(10)
-        .background(.ultraThinMaterial, in: RoundedRectangle(cornerRadius: MacRadius.card, style: .continuous))
+        .padding(.vertical, 6)
+        .overlay(alignment: .top) { Rectangle().fill(Color.hairline).frame(height: 0.8) }
     }
 
     private func sidebarCard(_ watched: WatchedFlight, isSelected: Bool) -> some View {
         let flight = watched.flight
-        let shape = RoundedRectangle(cornerRadius: MacRadius.card, style: .continuous)
+        let (statusLabel, statusValue) = stubStatus(flight)
+        let depTz = flight.origin.timeZone, arrTz = flight.destination.timeZone
 
         return Button {
             selectedFlightID = watched.id
         } label: {
-            VStack(alignment: .leading, spacing: 6) {
-                HStack(spacing: 6) {
-                    Text(flight.flightNo)
-                        .font(.headline.weight(.bold).monospacedDigit())
-                        .foregroundStyle(.primary)
-                    AirlineBadge(flightNo: flight.flightNo, size: 15)
-                    CategoryBadge(category: flight.category, compact: true)
-                    Spacer(minLength: 4)
-                    PhaseBadge(phase: flight.phase, compact: true)
+            Ticket(selected: isSelected, corner: 16, padding: 14) {
+                VStack(alignment: .leading, spacing: 10) {
+                    HStack(spacing: 6) {
+                        AirlineBadge(flightNo: flight.flightNo, size: 15)
+                        Text(flight.flightNo)
+                            .font(.headline.weight(.bold).monospacedDigit())
+                        if let airline = shortAirline(flight.airline) {
+                            // 放不下就整段不显示（标志已经说明了航司），不出现半截字
+                            ViewThatFits(in: .horizontal) {
+                                Text(airline).font(.caption).foregroundStyle(Color.ticketMuted).lineLimit(1)
+                                Color.clear.frame(width: 0, height: 0)
+                            }
+                        }
+                        Spacer(minLength: 4)
+                        PhaseBadge(phase: flight.phase, compact: true)
+                    }
+                    HStack(alignment: .top) {
+                        endpoint(flight.origin.code, flight.origin.displayName,
+                                 TimeFmt.hm(flight.departure.best, depTz), trailing: false)
+                        VStack(spacing: 2) {
+                            TicketTrack(progress: flight.progress(), color: flight.phase.toneColor == .ticketMuted ? .accentColor : flight.phase.toneColor)
+                            if let d = flight.departure.best, let a = flight.arrival.best, a > d {
+                                let mins = Int(a.timeIntervalSince(d) / 60)
+                                Text("\(mins / 60)h\(mins % 60)m")
+                                    .font(.caption2.monospacedDigit())
+                                    .foregroundStyle(Color.ticketMuted)
+                            }
+                        }
+                        .padding(.horizontal, 8)
+                        .padding(.top, 9)
+                        endpoint(flight.destination.code, flight.destination.displayName,
+                                 TimeFmt.hm(flight.arrival.best, arrTz, relativeTo: flight.departure.planned, depTz), trailing: true)
+                    }
                 }
-
-                HStack(alignment: .firstTextBaseline, spacing: 5) {
-                    Text(flight.origin.code)
-                        .font(.subheadline.weight(.bold).monospacedDigit())
-                        .foregroundStyle(.primary)
-                    Text("→")
-                        .font(.caption2)
-                        .foregroundStyle(.tertiary)
-                    Text(flight.destination.code)
-                        .font(.subheadline.weight(.bold).monospacedDigit())
-                        .foregroundStyle(.primary)
-                    Text("\(flight.origin.displayName) · \(flight.destination.displayName)")
-                        .font(.caption)
-                        .foregroundStyle(.secondary)
-                        .lineLimit(1)
-                }
-
-                HStack(spacing: 6) {
-                    Text(TimeFmt.dateLabel(flight.departure.planned ?? flight.departure.best, flight.origin.timeZone))
-                        .font(.caption.monospacedDigit())
-                        .foregroundStyle(.secondary)
-                    Text(TimeFmt.hm(flight.departure.best, flight.origin.timeZone))
-                        .font(.caption.weight(.semibold).monospacedDigit())
-                        .foregroundStyle(.primary)
-                    Text("→")
-                        .font(.caption2)
-                        .foregroundStyle(.tertiary)
-                    Text(TimeFmt.hm(flight.arrival.best, flight.destination.timeZone,
-                                    relativeTo: flight.departure.planned, flight.origin.timeZone))
-                        .font(.caption.weight(.semibold).monospacedDigit())
-                        .foregroundStyle(.primary)
-                    Spacer(minLength: 4)
-                    DelayBadge(minutes: flight.departureDelayMinutes, compact: true)
-                }
-            }
-            .padding(.horizontal, 13)
-            .padding(.vertical, 11)
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .background {
-                if isSelected {
-                    shape.fill(Color.accentColor.opacity(colorScheme == .dark ? 0.22 : 0.14))
-                } else {
-                    shape.fill(colorScheme == .dark ? Color.white.opacity(0.06) : Color.black.opacity(0.035))
-                }
-            }
-            .overlay {
-                shape.strokeBorder(
-                    isSelected ? Color.accentColor.opacity(0.85) : Color.primary.opacity(0.08),
-                    lineWidth: isSelected ? 1.5 : 0.75
-                )
+            } stub: {
+                StubCell(label: "日期", value: TimeFmt.dateLabel(flight.departure.planned ?? flight.departure.best, depTz))
+                StubCell(label: "登机口", value: flight.boardingGate.flatMap { $0.isEmpty ? nil : $0 } ?? "—")
+                StubCell(label: statusLabel, value: statusValue, alignTrailing: true)
             }
         }
-        .buttonStyle(SidebarCardButtonStyle(shape: shape))
+        .buttonStyle(SidebarCardButtonStyle())
         .contextMenu {
             Button("刷新") {
                 Task {
@@ -366,14 +345,35 @@ struct ContentView: View {
             }
         }
     }
+
+    private func endpoint(_ code: String, _ city: String, _ time: String, trailing: Bool) -> some View {
+        VStack(alignment: trailing ? .trailing : .leading, spacing: 1) {
+            Text(code).font(.ticket(26))
+            Text(city).font(.caption).foregroundStyle(Color.ticketMuted).lineLimit(1)
+            Text(time).font(.ticket(17)).padding(.top, 4).contentTransition(.numericText())
+        }
+    }
 }
 
+/// 按下轻微缩小回弹；悬停时微微上浮
 private struct SidebarCardButtonStyle: ButtonStyle {
-    let shape: RoundedRectangle
-
     func makeBody(configuration: Configuration) -> some View {
-        configuration.label
-            .opacity(configuration.isPressed ? 0.82 : 1.0)
-            .contentShape(shape)
+        HoverLift(pressed: configuration.isPressed) { configuration.label }
+    }
+}
+
+private struct HoverLift<Content: View>: View {
+    let pressed: Bool
+    @ViewBuilder let content: () -> Content
+    @State private var hovering = false
+
+    var body: some View {
+        content()
+            .scaleEffect(pressed ? 0.98 : (hovering ? 1.008 : 1))
+            .offset(y: hovering && !pressed ? -1 : 0)
+            .animation(.spring(response: 0.25, dampingFraction: 0.7), value: pressed)
+            .animation(.easeOut(duration: 0.15), value: hovering)
+            .onHover { hovering = $0 }
+            .contentShape(Rectangle())
     }
 }

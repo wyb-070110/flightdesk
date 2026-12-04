@@ -759,11 +759,13 @@ private fun SearchResultCard(
     val depHm = TimeFmt.hm(flight.departure.best, depZone)
     val arrHm = TimeFmt.hm(flight.arrival.best, arrZone, base, depZone)
 
+    val interaction = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }
     Surface(
         modifier = Modifier
             .fillMaxWidth()
+            .pressScale(interaction)
             .clip(RoundedCornerShape(20.dp))
-            .clickable(enabled = isWatched, onClick = onWatchOrOpen),
+            .clickable(enabled = isWatched, interactionSource = interaction, indication = null, onClick = onWatchOrOpen),
         shape = RoundedCornerShape(20.dp),
         color = FlightTheme.cardContainer,
     ) {
@@ -787,10 +789,10 @@ private fun SearchResultCard(
                         color = scheme.onSurface,
                         style = MaterialTheme.typography.titleMedium.merge(TnumStyle).copy(fontWeight = FontWeight.Bold),
                     )
-                    if (!flight.airline.isNullOrBlank()) {
+                    shortAirline(flight.airline)?.let { airline ->
                         Text(
-                            text = flight.airline,
-                            color = scheme.onSurfaceVariant,
+                            text = airline,
+                            color = FlightTheme.muted,
                             style = MaterialTheme.typography.bodySmall,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis,
@@ -807,17 +809,17 @@ private fun SearchResultCard(
                     Text(
                         text = "${flight.origin.code} $depHm",
                         color = scheme.onSurface,
-                        style = MaterialTheme.typography.bodyMedium.merge(TnumStyle).copy(fontWeight = FontWeight.SemiBold),
+                        style = TicketDigits.copy(fontSize = 18.sp),
                     )
                     Text(
                         text = "→",
-                        color = scheme.outline,
+                        color = FlightTheme.muted,
                         style = MaterialTheme.typography.bodySmall,
                     )
                     Text(
                         text = "${flight.destination.code} $arrHm",
                         color = scheme.onSurface,
-                        style = MaterialTheme.typography.bodyMedium.merge(TnumStyle).copy(fontWeight = FontWeight.SemiBold),
+                        style = TicketDigits.copy(fontSize = 18.sp),
                     )
                 }
 
