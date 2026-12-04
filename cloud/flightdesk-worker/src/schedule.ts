@@ -9,6 +9,13 @@ const hm = (isoStr: string, tz: string) =>
 export function pollInterval(f: Flight, minutes: number, now: number): number | undefined {
   // 每次查询 ¥0.5，只在信息真正会变的时候勤查（一班国内航班约 28 次 ≈ ¥14）
   if (f.phase === "cancelled") return;
+  // 兜底：计划到达已过 6 小时（没有到达时间就按起飞后 12 小时），不管状态显示什么都停查。
+  // 飞常准偶尔状态卡在"已起飞"或"计划"，不加这条会每 10–30 分钟查一次，直到 7 天后被清理。
+  // 大面积延误时预计时间比计划晚：取两者中较晚的，别把还在飞的航班停掉
+  const latest = (t: Times) => Math.max(-Infinity, ...[t.planned, t.estimated].filter(Boolean).map(s => Date.parse(s!)));
+  const arrT = latest(f.arrival), depT = latest(f.departure);
+  const over = Number.isFinite(arrT) ? arrT + 6 * 3600_000 : Number.isFinite(depT) ? depT + 12 * 3600_000 : undefined;
+  if (over !== undefined && now > over) return;
   if (f.phase === "arrived") {
     if (f.baggageClaim) return;                       // 行李转盘已经知道了，不用再查
     const arr = best(f.arrival);

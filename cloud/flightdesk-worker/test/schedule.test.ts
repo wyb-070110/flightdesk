@@ -24,6 +24,18 @@ test("省钱刷新节奏", () => {
   assert.equal(pollInterval(base({ phase: "cancelled" }), 15, now), undefined);
 });
 
+test("状态卡住也会停查：计划到达过去 6 小时后不再查", () => {
+  const past = { departure: { planned: at(-10) }, arrival: { planned: at(-7) } };
+  assert.equal(pollInterval(base({ ...past, phase: "departed" }), 15, now), undefined);   // 卡在"已起飞"
+  assert.equal(pollInterval(base({ ...past, phase: "scheduled" }), 15, now), undefined);  // 卡在"计划"
+  // 计划到达才过 5 小时，还在正常延误范围内：照常查
+  assert.equal(pollInterval(base({ departure: { planned: at(-8) }, arrival: { planned: at(-5) }, phase: "departed" }), 15, now), 30 * 60);
+  // 延误 8 小时：预计到达还没过，照常查
+  assert.equal(pollInterval(base({ ...past, arrival: { planned: at(-7), estimated: at(1) }, phase: "departed" }), 15, now), 30 * 60);
+  // 没有到达时间：起飞后 12 小时停
+  assert.equal(pollInterval(base({ departure: { planned: at(-13) }, arrival: {}, phase: "departed" }), 15, now), undefined);
+});
+
 test("落地摘要：到达时间、转盘、下一班", () => {
   const f = base({ phase: "arrived", arrival: { planned: at(2), actual: "2026-11-29T02:38:00Z" }, baggageClaim: "28" });
   const next = base({ id: "MU6734-x", flightNo: "MU6734", origin: { code: "SHA", timeZoneID: "Asia/Shanghai" },
