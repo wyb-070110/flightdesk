@@ -6,6 +6,8 @@
 //   GET /alliance/skyteam.svg       → 联盟图标
 
 const VERSION = "0.6.1";
+/** soaring-symbols 没收录的航司（多是国内中小航司），图标改从 Kiwi 的公开航司图片取 PNG，包成 SVG 给客户端 */
+const KIWI = "https://images.kiwi.com/airlines/128";
 const CDN = `https://cdn.jsdelivr.net/npm/soaring-symbols@${VERSION}/dist`;
 const DAY = 86400;
 
@@ -26,6 +28,25 @@ export interface BrandIndex {
   airlines: Record<string, { name: string; slug: string; color?: string; alliance?: string }>;
   alliances: Record<string, { name: string; zh: string }>;
 }
+
+/**
+ * 补充航司：二字码 → 名称。只列逐个看过、Kiwi 上确实是这家航司标志的；
+ * Kiwi 对没有的代码返回一张通用占位图（如 YI），对已被别家重用的代码给的是别家（如 GY、MI），这些都不列。
+ */
+export const FALLBACK_AIRLINES: Record<string, string> = {
+  FM: "Shanghai Airlines", KN: "China United Airlines", GS: "Tianjin Airlines", "9C": "Spring Airlines",
+  JD: "Capital Airlines", G5: "China Express Airlines", "8L": "Lucky Air", EU: "Chengdu Airlines",
+  PN: "West Air", TV: "Tibet Airlines", GJ: "Loong Air", DZ: "Donghai Airlines", BK: "Okay Airways",
+  NS: "Hebei Airlines", QW: "Qingdao Airlines", KY: "Kunming Airlines", GX: "GX Airlines",
+  A6: "Air Travel", DR: "Ruili Airlines", UQ: "Urumqi Air", RY: "Jiangxi Air", JR: "Joy Air",
+  LT: "LongJiang Airlines", CN: "Grand China Air", AQ: "9 Air", "9H": "Air Changan", GT: "Air Guilin",
+  OQ: "Chongqing Airlines", FU: "Fuzhou Airlines", Y8: "Suparna Airlines", HX: "Hong Kong Airlines",
+  NX: "Air Macau", AE: "Mandarin Airlines", IT: "Tigerair Taiwan", B7: "UNI Air", BC: "Skymark Airlines",
+  IJ: "Spring Japan", "7G": "StarFlyer", "7C": "Jeju Air", BX: "Air Busan", ZE: "Eastar Jet",
+  RS: "Air Seoul", RF: "Aero K", "3K": "Jetstar Asia", DD: "Nok Air", VZ: "Thai Vietjet Air",
+  D7: "AirAsia X", OD: "Batik Air Malaysia", ID: "Batik Air", UK: "Vistara", UL: "SriLankan Airlines",
+  HA: "Hawaiian Airlines", SU: "Aeroflot",
+};
 
 let memo: { at: number; index: BrandIndex } | undefined;
 
@@ -52,6 +73,9 @@ export async function brandIndex(): Promise<BrandIndex> {
       alliance: a.alliance ? allianceByName.get(a.alliance.toLowerCase()) : undefined,
     };
   }
+  for (const [code, name] of Object.entries(FALLBACK_AIRLINES)) {
+    if (!index.airlines[code]) index.airlines[code] = { name, slug: `kiwi-${code}` };
+  }
   memo = { at: Date.now(), index };
   return index;
 }
@@ -60,13 +84,15 @@ export async function brandIndex(): Promise<BrandIndex> {
 export async function brandRoute(path: string): Promise<Response | undefined> {
   if (path === "/airlines.json") {
     return new Response(JSON.stringify(await brandIndex()), {
-      headers: { "Content-Type": "application/json; charset=utf-8", "Cache-Control": `public, max-age=${DAY}` },
+      // 目录会补充新航司：只缓存 1 小时（客户端自己每天才取一次），免得 macOS 的系统缓存把旧目录留一整天
+      headers: { "Content-Type": "application/json; charset=utf-8", "Cache-Control": "public, max-age=3600" },
     });
   }
   let m = /^\/airline\/([A-Za-z0-9]{2})\.svg$/.exec(path);
   if (m) {
     const a = (await brandIndex()).airlines[m[1].toUpperCase()];
-    return a ? svg(`airlines/${a.slug}/icon.svg`) : notFound();
+    if (!a) return notFound();
+    return a.slug.startsWith("kiwi-") ? pngAsSvg(`${KIWI}/${a.slug.slice(5)}.png`) : svg(`airlines/${a.slug}/icon.svg`);
   }
   m = /^\/alliance\/([a-z-]+)\.svg$/.exec(path);
   if (m) {
@@ -78,6 +104,23 @@ async function svg(file: string): Promise<Response> {
   const r = await fetch(`${CDN}/${file}`, { cf: { cacheTtl: 30 * DAY, cacheEverything: true } } as RequestInit);
   if (!r.ok) return notFound();
   return new Response(r.body, {
+    headers: { "Content-Type": "image/svg+xml", "Cache-Control": `public, max-age=${30 * DAY}, immutable` },
+  });
+}
+
+/** 把 PNG 包成 SVG（客户端只认 SVG；安卓 AndroidSVG 和 macOS 都能画内嵌的 data: 图片） */
+export function wrapPng(png: Uint8Array): string {
+  let bin = "";
+  for (let i = 0; i < png.length; i += 0x8000) bin += String.fromCharCode(...png.subarray(i, i + 0x8000));
+  const uri = `data:image/png;base64,${btoa(bin)}`;
+  return `<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="0 0 128 128" width="128" height="128">` +
+    `<image width="128" height="128" href="${uri}" xlink:href="${uri}"/></svg>`;
+}
+
+async function pngAsSvg(url: string): Promise<Response> {
+  const r = await fetch(url, { headers: { "User-Agent": "FlightDesk/1.0" }, cf: { cacheTtl: 30 * DAY, cacheEverything: true } } as RequestInit);
+  if (!r.ok || !(r.headers.get("Content-Type") ?? "").includes("png")) return notFound();
+  return new Response(wrapPng(new Uint8Array(await r.arrayBuffer())), {
     headers: { "Content-Type": "image/svg+xml", "Cache-Control": `public, max-age=${30 * DAY}, immutable` },
   });
 }

@@ -68,7 +68,9 @@ final class AirlineBrands {
         loadingIndex = true
         Task {
             defer { loadingIndex = false }
-            guard let (data, resp) = try? await URLSession.shared.data(from: base.appendingPathComponent("airlines.json")),
+            // 不用系统 HTTP 缓存：目录会补充新航司，自己按文件日期每天取一次就够了
+            let req = URLRequest(url: base.appendingPathComponent("airlines.json"), cachePolicy: .reloadIgnoringLocalCacheData)
+            guard let (data, resp) = try? await URLSession.shared.data(for: req),
                   (resp as? HTTPURLResponse)?.statusCode == 200,
                   let idx = try? JSONDecoder().decode(Index.self, from: data) else { return }
             try? data.write(to: file, options: .atomic)
