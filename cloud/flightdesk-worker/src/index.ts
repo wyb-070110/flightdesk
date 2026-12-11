@@ -28,7 +28,7 @@ export interface Env {
   NTFY_SERVER?: string;
   NTFY_TOPIC?: string;
   FCM_SERVICE_ACCOUNT?: string; // Firebase 服务账号 JSON（wrangler secret），配置后同时推送到安卓 app
-  POLL_MINUTES?: string;     // 起飞前 4 小时内及飞行中的刷新间隔
+  POLL_MINUTES?: string;     // 起飞前最后 3 小时的刷新间隔（分钟，默认 30）
   DAILY_CALL_LIMIT?: string;
   AUTO_WATCH?: string;
   APP_DRIVE_FOLDER?: string; // 安卓安装包所在的 Google Drive 文件夹 id（共享给 FCM 服务账号即可，不用公开）       // 邮件 / 短信里发现的航班直接关注（默认）；"false" 改回等你确认  // 每天最多调用飞常准几次（按北京时间算天）
@@ -278,11 +278,7 @@ async function refresh(env: Env, row: any): Promise<Watched> {
       if (!fresh) throw new HttpError(404, "数据源里找不到这个航班了");
       await enrichFlights(env, [fresh]);
       fresh.id = old.id; // 保持 id 稳定
-      if (fresh.phase === "departed" && fresh.registration) {
-        const reg = fresh.registration;
-        const pos = await withBudget(env, () => vf(env).position(reg)).catch(() => undefined);
-        if (pos) fresh.position = pos;
-      }
+      // 不再单独花 ¥0.5 查飞行中位置（飞行中本来就不查了）；配了 FlightAware 时位置由它免费提供
       await setMeta(env, `aero:${old.id}`, JSON.stringify({ ...st, lastVf: now }));
     }
     if (fresh.position) {
@@ -307,7 +303,7 @@ async function refresh(env: Env, row: any): Promise<Watched> {
 
 export async function runCron(env: Env): Promise<{ checked: number; refreshed: number; errors: string[] }> {
   const now = Date.now();
-  const minutes = Number(env.POLL_MINUTES ?? 10);
+  const minutes = Number(env.POLL_MINUTES ?? 30);
   const { results } = await env.DB.prepare("SELECT * FROM flights").all();
   let refreshed = 0;
   const errors: string[] = [];
@@ -569,7 +565,7 @@ async function status(env: Env) {
     flightAwareSpentThisMonth: Number((await env.DB.prepare("SELECT v FROM meta WHERE k = ?").bind(aeroMonthKey(Date.now())).first())?.v ?? 0) / 1000,
     flightAwareMonthlyBudget: Number(env.AEROAPI_MONTHLY_BUDGET ?? 4.5),
     dailyCallLimit: Number(env.DAILY_CALL_LIMIT ?? 150),
-    pollMinutes: Number(env.POLL_MINUTES ?? 10),
+    pollMinutes: Number(env.POLL_MINUTES ?? 30),
     watchedCount: Number(n?.n ?? 0),
     lastCron: cron ? JSON.parse(cron.v) : null,
   };

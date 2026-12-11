@@ -5,9 +5,9 @@ const best = (t: Times) => t.actual ?? t.estimated ?? t.planned;
 const hm = (isoStr: string, tz: string) =>
   new Intl.DateTimeFormat("en-GB", { timeZone: tz, hour: "2-digit", minute: "2-digit", hourCycle: "h23" }).format(new Date(isoStr));
 
-/** 自适应刷新间隔（秒）：>7 天 1 天一次；1–7 天 12 小时；3–24h 3 小时；4h 内和飞行中按 POLL_MINUTES；到达后 1 小时内继续（等行李转盘） */
+/** 自适应刷新间隔（秒）：>7 天 3 天一次；1–7 天 12 小时；3–24h 6 小时；最后 3 小时按 POLL_MINUTES（30 分钟）；飞行中不查、预计落地时再查；落地后等行李转盘 */
 export function pollInterval(f: Flight, minutes: number, now: number): number | undefined {
-  // 每次查询 ¥0.5，只在信息真正会变的时候勤查（一班国内航班约 28 次 ≈ ¥14）
+  // 每次查询 ¥0.5，只在信息真正会变的时候查（一班国内航班约 12 次 ≈ ¥6）
   if (f.phase === "cancelled") return;
   // 兜底：计划到达已过 6 小时（没有到达时间就按起飞后 12 小时），不管状态显示什么都停查。
   // 飞常准偶尔状态卡在"已起飞"或"计划"，不加这条会每 10–30 分钟查一次，直到 7 天后被清理。
@@ -19,16 +19,21 @@ export function pollInterval(f: Flight, minutes: number, now: number): number | 
   if (f.phase === "arrived") {
     if (f.baggageClaim) return;                       // 行李转盘已经知道了，不用再查
     const arr = best(f.arrival);
-    return arr && now - Date.parse(arr) < 3600_000 ? 15 * 60 : undefined;   // 落地后 1 小时内每 15 分钟等转盘
+    return arr && now - Date.parse(arr) < 3600_000 ? 20 * 60 : undefined;   // 落地后 1 小时内每 20 分钟等转盘（最多 3 次）
   }
-  if (f.phase === "departed") return 30 * 60;         // 飞行中半小时一次（状态 + 位置）
+  if (f.phase === "departed") {
+    // 飞行中状态不会变、手机也没网：不查，到预计落地时间再查（之后每 20 分钟，直到确认落地）
+    const arr = Date.parse(best(f.arrival) ?? "");
+    if (!Number.isFinite(arr)) return 60 * 60;
+    return now < arr ? undefined : 20 * 60;
+  }
   const dep = best(f.departure);
   if (!dep) return 3 * 3600;
   const hours = (Date.parse(dep) - now) / 3600_000;
-  if (hours > 7 * 24) return 24 * 3600;               // 一周以上：一天一次（航司改期也会发邮件）
+  if (hours > 7 * 24) return 72 * 3600;               // 一周以上：三天一次（航司改期也会发邮件）
   if (hours > 24) return 12 * 3600;                   // 1–7 天：半天一次
-  if (hours > 3) return 3 * 3600;                     // 3–24 小时：3 小时一次（登机口一般起飞前 1–2 小时才公布）
-  return minutes * 60;                                // 最后 3 小时：POLL_MINUTES（默认 15 分钟）
+  if (hours > 3) return 6 * 3600;                     // 3–24 小时：6 小时一次（登机口一般起飞前 1–2 小时才公布）
+  return minutes * 60;                                // 最后 3 小时：POLL_MINUTES（默认 30 分钟）
 }
 
 /** 落地时只推一条：实际到达时间、行李转盘、下一班（转机）。飞行中手机没网，落地后看这一条就够了 */

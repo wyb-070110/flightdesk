@@ -15,12 +15,16 @@ const base = (over: any = {}) => ({
 
 test("省钱刷新节奏", () => {
   assert.equal(pollInterval(base(), 15, now), 12 * 3600);                                   // 1–7 天
-  assert.equal(pollInterval(base({ departure: { planned: at(7 * 24 + 1) }, arrival: { planned: at(7 * 24 + 3) } }), 15, now), 24 * 3600); // 一周以上
+  assert.equal(pollInterval(base({ departure: { planned: at(7 * 24 + 1) }, arrival: { planned: at(7 * 24 + 3) } }), 15, now), 72 * 3600); // 一周以上：三天一次
   assert.equal(pollInterval(base({ departure: { planned: at(7 * 24 - 1) }, arrival: { planned: at(7 * 24 + 1) } }), 15, now), 12 * 3600); // 刚进一周
-  assert.equal(pollInterval(base({ departure: { planned: at(10) } }), 15, now), 3 * 3600);  // 3–24 小时
+  assert.equal(pollInterval(base({ departure: { planned: at(10) } }), 15, now), 6 * 3600);  // 3–24 小时
   assert.equal(pollInterval(base({ departure: { planned: at(2) } }), 15, now), 15 * 60);    // 最后 3 小时
-  assert.equal(pollInterval(base({ phase: "departed" }), 15, now), 30 * 60);              // 飞行中
-  assert.equal(pollInterval(base({ phase: "arrived", arrival: { actual: at(-0.5) } }), 15, now), 15 * 60); // 等转盘
+  // 飞行中不查，到预计落地时间才查（之后每 20 分钟直到确认落地）
+  const inAir = { departure: { planned: at(-1) }, arrival: { planned: at(1) }, phase: "departed" };
+  assert.equal(pollInterval(base(inAir), 15, now), undefined);
+  assert.equal(pollInterval(base({ ...inAir, arrival: { planned: at(1), estimated: at(-0.1) } }), 15, now), 20 * 60);
+  assert.equal(pollInterval(base({ ...inAir, arrival: {} }), 15, now), 60 * 60);          // 不知道落地时间：一小时一次
+  assert.equal(pollInterval(base({ phase: "arrived", arrival: { actual: at(-0.5) } }), 15, now), 20 * 60); // 等转盘
   assert.equal(pollInterval(base({ phase: "arrived", arrival: { actual: at(-0.5) }, baggageClaim: "28" }), 15, now), undefined);
   assert.equal(pollInterval(base({ phase: "arrived", arrival: { actual: at(-2) } }), 15, now), undefined);
   assert.equal(pollInterval(base({ phase: "cancelled" }), 15, now), undefined);
@@ -31,9 +35,10 @@ test("状态卡住也会停查：计划到达过去 6 小时后不再查", () =>
   assert.equal(pollInterval(base({ ...past, phase: "departed" }), 15, now), undefined);   // 卡在"已起飞"
   assert.equal(pollInterval(base({ ...past, phase: "scheduled" }), 15, now), undefined);  // 卡在"计划"
   // 计划到达才过 5 小时，还在正常延误范围内：照常查
-  assert.equal(pollInterval(base({ departure: { planned: at(-8) }, arrival: { planned: at(-5) }, phase: "departed" }), 15, now), 30 * 60);
-  // 延误 8 小时：预计到达还没过，照常查
-  assert.equal(pollInterval(base({ ...past, arrival: { planned: at(-7), estimated: at(1) }, phase: "departed" }), 15, now), 30 * 60);
+  assert.equal(pollInterval(base({ departure: { planned: at(-8) }, arrival: { planned: at(-5) }, phase: "departed" }), 15, now), 20 * 60);
+  // 延误 8 小时：预计到达还没过，不停查（飞行中等到预计落地再查）
+  assert.equal(pollInterval(base({ ...past, arrival: { planned: at(-7), estimated: at(1) }, phase: "scheduled" }), 15, now), 15 * 60);
+  assert.equal(pollInterval(base({ ...past, arrival: { planned: at(-7), estimated: at(-0.2) }, phase: "departed" }), 15, now), 20 * 60);
   // 没有到达时间：起飞后 12 小时停
   assert.equal(pollInterval(base({ departure: { planned: at(-13) }, arrival: {}, phase: "departed" }), 15, now), undefined);
 });
