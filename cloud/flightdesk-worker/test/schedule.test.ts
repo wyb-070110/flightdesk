@@ -14,7 +14,9 @@ const base = (over: any = {}) => ({
 }) as any;
 
 test("省钱刷新节奏", () => {
-  assert.equal(pollInterval(base(), 15, now), 12 * 3600);                                   // 一天以上
+  assert.equal(pollInterval(base(), 15, now), 12 * 3600);                                   // 1–7 天
+  assert.equal(pollInterval(base({ departure: { planned: at(7 * 24 + 1) }, arrival: { planned: at(7 * 24 + 3) } }), 15, now), 24 * 3600); // 一周以上
+  assert.equal(pollInterval(base({ departure: { planned: at(7 * 24 - 1) }, arrival: { planned: at(7 * 24 + 1) } }), 15, now), 12 * 3600); // 刚进一周
   assert.equal(pollInterval(base({ departure: { planned: at(10) } }), 15, now), 3 * 3600);  // 3–24 小时
   assert.equal(pollInterval(base({ departure: { planned: at(2) } }), 15, now), 15 * 60);    // 最后 3 小时
   assert.equal(pollInterval(base({ phase: "departed" }), 15, now), 30 * 60);              // 飞行中

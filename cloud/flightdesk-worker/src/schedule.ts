@@ -5,7 +5,7 @@ const best = (t: Times) => t.actual ?? t.estimated ?? t.planned;
 const hm = (isoStr: string, tz: string) =>
   new Intl.DateTimeFormat("en-GB", { timeZone: tz, hour: "2-digit", minute: "2-digit", hourCycle: "h23" }).format(new Date(isoStr));
 
-/** 自适应刷新间隔（秒）：>24h 6 小时一次；4–24h 1 小时；4h 内和飞行中按 POLL_MINUTES；到达后 1 小时内继续（等行李转盘） */
+/** 自适应刷新间隔（秒）：>7 天 1 天一次；1–7 天 12 小时；3–24h 3 小时；4h 内和飞行中按 POLL_MINUTES；到达后 1 小时内继续（等行李转盘） */
 export function pollInterval(f: Flight, minutes: number, now: number): number | undefined {
   // 每次查询 ¥0.5，只在信息真正会变的时候勤查（一班国内航班约 28 次 ≈ ¥14）
   if (f.phase === "cancelled") return;
@@ -25,7 +25,8 @@ export function pollInterval(f: Flight, minutes: number, now: number): number | 
   const dep = best(f.departure);
   if (!dep) return 3 * 3600;
   const hours = (Date.parse(dep) - now) / 3600_000;
-  if (hours > 24) return 12 * 3600;                   // 一天以上：半天一次
+  if (hours > 7 * 24) return 24 * 3600;               // 一周以上：一天一次（航司改期也会发邮件）
+  if (hours > 24) return 12 * 3600;                   // 1–7 天：半天一次
   if (hours > 3) return 3 * 3600;                     // 3–24 小时：3 小时一次（登机口一般起飞前 1–2 小时才公布）
   return minutes * 60;                                // 最后 3 小时：POLL_MINUTES（默认 15 分钟）
 }
