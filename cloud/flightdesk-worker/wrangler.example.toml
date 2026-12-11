@@ -22,4 +22,5 @@ AUTO_WATCH = "true"        # 邮件 / 短信里发现的航班直接关注；改
 # 机密（用 wrangler secret put 设置，不写在这里）：
 #   API_TOKEN       Mac / 安卓 / Gmail 脚本访问用的口令
 #   VARIFLIGHT_KEY  飞常准 API key
+#   AEROAPI_KEY     FlightAware AeroAPI key（可选；配了日常刷新走 FlightAware，飞常准只拿细节）
 #   NTFY_TOPIC      ntfy 频道名（知道它的人能看到推送，所以当机密存）

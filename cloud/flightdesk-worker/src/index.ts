@@ -10,7 +10,10 @@ import { parseServiceAccount, accessToken, sendToDevice, type FcmMessage } from 
 import { airportPlace, fetchForecast, type Place } from "./weather";
 import { resolvePlace } from "./places";
 import { brandRoute } from "./brands";
-import { pollInterval, landingSummary, shouldPin } from "./schedule";
+import { pollInterval, landingSummary, shouldPin, needVariflight } from "./schedule";
+import {
+  AeroAPI, AERO_PRICE, flightsWindow, pickFlight, scheduleUnchanged, splitFlightNo, mergeAero, aeroPosition, type AeroState,
+} from "./aeroapi";
 import { DRIVE_SCOPE, listFolder, pickLatest, downloadFile, type ApkRelease } from "./appupdate";
 
 type D1Database = any;
@@ -20,6 +23,8 @@ export interface Env {
   API_TOKEN: string;
   VARIFLIGHT_KEY?: string;
   VARIFLIGHT_URL?: string;
+  AEROAPI_KEY?: string;            // FlightAware AeroAPI key（wrangler secret）：配了就日常刷新走它，飞常准只拿细节
+  AEROAPI_MONTHLY_BUDGET?: string; // 每月 FlightAware 花费上限（美元，默认 4.5，免费额度是 $5）
   NTFY_SERVER?: string;
   NTFY_TOPIC?: string;
   FCM_SERVICE_ACCOUNT?: string; // Firebase 服务账号 JSON（wrangler secret），配置后同时推送到安卓 app
@@ -251,15 +256,34 @@ async function storeFlight(env: Env, f: Flight): Promise<Watched> {
 async function refresh(env: Env, row: any): Promise<Watched> {
   const old: Flight = JSON.parse(row.data);
   const track: TrackPoint[] = JSON.parse(row.track || "[]");
+  const now = Date.now();
+  const st = await getAeroState(env, old.id);
   try {
-    const list = await withBudget(env, () => vf(env).flightsByNumber(old.flightNo, old.date));
-    const fresh = list.find(x => x.origin.code === old.origin.code) ?? list[0];
-    if (!fresh) throw new HttpError(404, "数据源里找不到这个航班了");
-    await enrichFlights(env, [fresh]);
-    fresh.id = old.id; // 保持 id 稳定
-    if (fresh.phase === "departed" && fresh.registration) {
-      const pos = await withBudget(env, () => vf(env).position(fresh.registration!)).catch(() => undefined);
-      if (pos) fresh.position = pos;
+    let fresh: Flight | undefined;
+    // 日常刷新走 FlightAware（免费额度内）；需要登机口 / 行李转盘等细节、或者 FlightAware 查不到时才用飞常准
+    if (env.AEROAPI_KEY && !needVariflight(old, st.lastVf ?? 0, now)) {
+      const r = await viaAero(env, old, st, now);
+      if (r.kind === "same") {
+        await env.DB.prepare("UPDATE flights SET last_polled = ?, last_error = NULL WHERE id = ?").bind(now, old.id).run();
+        return rowToWatched({ ...row, last_polled: now, last_error: null });
+      }
+      if (r.kind === "ok") {
+        fresh = r.flight;
+        await setMeta(env, `aero:${old.id}`, JSON.stringify(r.state));
+      } else console.log(`${old.flightNo} 改用飞常准：${r.why}`);
+    }
+    if (!fresh) {
+      const list = await withBudget(env, () => vf(env).flightsByNumber(old.flightNo, old.date));
+      fresh = list.find(x => x.origin.code === old.origin.code) ?? list[0];
+      if (!fresh) throw new HttpError(404, "数据源里找不到这个航班了");
+      await enrichFlights(env, [fresh]);
+      fresh.id = old.id; // 保持 id 稳定
+      if (fresh.phase === "departed" && fresh.registration) {
+        const reg = fresh.registration;
+        const pos = await withBudget(env, () => vf(env).position(reg)).catch(() => undefined);
+        if (pos) fresh.position = pos;
+      }
+      await setMeta(env, `aero:${old.id}`, JSON.stringify({ ...st, lastVf: now }));
     }
     if (fresh.position) {
       const last = track[track.length - 1];
@@ -299,7 +323,7 @@ export async function runCron(env: Env): Promise<{ checked: number; refreshed: n
     }
     const interval = pollInterval(f, minutes, now);
     if (interval === undefined || now - (row.last_polled ?? 0) < interval * 1000 - 30_000) continue;
-    if (!env.VARIFLIGHT_KEY) break;
+    if (!env.VARIFLIGHT_KEY && !env.AEROAPI_KEY) break;
     try {
       await refresh(env, row);
       refreshed++;
@@ -312,10 +336,76 @@ export async function runCron(env: Env): Promise<{ checked: number; refreshed: n
   await env.DB.prepare("DELETE FROM flights WHERE date < ?").bind(shanghaiDate(now - 7 * 86400_000)).run();
   await env.DB.prepare("DELETE FROM mail_seen WHERE at < ?").bind(now - 60 * 86400_000).run();
   await env.DB.prepare("DELETE FROM meta WHERE k LIKE 'pin:%' AND CAST(v AS INTEGER) < ?").bind(now - 3 * 86400_000).run();
+  await env.DB.prepare("DELETE FROM meta WHERE k LIKE 'aero:%' AND substr(k, 6) NOT IN (SELECT id FROM flights)").run();
   await setMeta(env, "lastCron", JSON.stringify({ at: iso(now), checked: results?.length ?? 0, refreshed, errors }));
   return { checked: results?.length ?? 0, refreshed, errors };
 }
 
+
+// ───────────────────────── FlightAware ─────────────────────────
+
+type AeroResult = { kind: "ok"; flight: Flight; state: AeroState } | { kind: "same" } | { kind: "fallback"; why: string };
+
+async function getAeroState(env: Env, id: string): Promise<AeroState> {
+  const r = await env.DB.prepare("SELECT v FROM meta WHERE k = ?").bind(`aero:${id}`).first();
+  try { return r ? JSON.parse(r.v) : {}; } catch { return {}; }
+}
+
+/**
+ * 用 FlightAware 刷新一班：
+ * - 起飞前 40 小时以外：查时刻表确认航班还在、时间没变（$0.02）；没变就什么都不改，变了 / 查不到才让飞常准来确认
+ * - 40 小时以内：查航班状态（$0.005），飞行中再查一次位置（$0.01）
+ */
+async function viaAero(env: Env, old: Flight, st: AeroState, now: number): Promise<AeroResult> {
+  const api = new AeroAPI(env.AEROAPI_KEY!);
+  const planned = old.departure.planned ?? best(old.departure);
+  const win = flightsWindow(planned, now);
+  if (!win) {
+    const parts = splitFlightNo(old.flightNo);
+    const t = Date.parse(planned ?? "");
+    if (!parts || !Number.isFinite(t)) return { kind: "same" };
+    if (!(await aeroSpend(env, AERO_PRICE.schedules, true))) return { kind: "same" };   // 额度留给临近起飞的航班
+    try {
+      const r = await api.schedules(iso(t - 6 * 3600_000), iso(t + 6 * 3600_000), parts[0], parts[1]);
+      if (r.pages > 1) await aeroSpend(env, AERO_PRICE.schedules * (r.pages - 1), false, true);
+      return scheduleUnchanged(r.flights, old.origin.code, planned) ? { kind: "same" } : { kind: "fallback", why: "时刻表里找不到或时间变了" };
+    } catch (e: any) {
+      console.log(`${old.flightNo} FlightAware 时刻表查询失败：${e?.message ?? e}`);
+      return { kind: "same" };   // 远期查不到就下次再说，不为这个花飞常准的钱
+    }
+  }
+  if (!(await aeroSpend(env, AERO_PRICE.flights, false))) return { kind: "fallback", why: "本月 FlightAware 预算用完" };
+  try {
+    const r = await api.flights(old.flightNo, win.start, win.end);
+    if (r.pages > 1) await aeroSpend(env, AERO_PRICE.flights * (r.pages - 1), false, true);
+    const a = pickFlight(r.flights, old.origin.code, planned);
+    if (!a) return { kind: "fallback", why: "FlightAware 查不到这一班" };
+    const { flight, state } = mergeAero(old, a, st, now);
+    if (flight.phase === "departed" && state.faId && await aeroSpend(env, AERO_PRICE.position, false)) {
+      const p = aeroPosition(await api.position(state.faId).catch(() => undefined));
+      if (p) flight.position = p;
+    }
+    return { kind: "ok", flight, state };
+  } catch (e: any) {
+    return { kind: "fallback", why: String(e?.message ?? e) };
+  }
+}
+
+const aeroMonthKey = (ms: number) => `aero$:${new Date(ms).toISOString().slice(0, 7)}`;
+
+/**
+ * FlightAware 按金额计费：记在 meta（单位 0.001 美元），超出每月预算就不再调用（默认 $4.5，免费额度 $5 以内）。
+ * 远期检查只用到预算减 $1，留给临近起飞的航班。force 用于记已经发生的额外分页费用
+ */
+async function aeroSpend(env: Env, usd: number, lowPriority: boolean, force = false): Promise<boolean> {
+  const cap = Math.round(Number(env.AEROAPI_MONTHLY_BUDGET ?? 4.5) * 1000) - (lowPriority ? 1000 : 0);
+  const cost = Math.round(usd * 1000);
+  const row = await env.DB.prepare(
+    `INSERT INTO meta (k, v) VALUES (?, ?) ON CONFLICT(k) DO UPDATE SET v = CAST(v AS INTEGER) + ?
+     WHERE ? OR CAST(v AS INTEGER) + ? <= ? RETURNING v`,
+  ).bind(aeroMonthKey(Date.now()), String(cost), cost, force ? 1 : 0, cost, cap).first();
+  return !!row && (force || Number(row.v) <= cap);
+}
 
 // ───────────────────────── 落地摘要 ─────────────────────────
 
@@ -475,6 +565,9 @@ async function status(env: Env) {
     appUpdates: !!env.APP_DRIVE_FOLDER && !!parseServiceAccount(env.FCM_SERVICE_ACCOUNT),
     devices: Number((await env.DB.prepare("SELECT COUNT(*) AS n FROM devices").first().catch(() => null))?.n ?? 0),
     callsToday: Number(calls?.v ?? 0),
+    flightAware: !!env.AEROAPI_KEY,
+    flightAwareSpentThisMonth: Number((await env.DB.prepare("SELECT v FROM meta WHERE k = ?").bind(aeroMonthKey(Date.now())).first())?.v ?? 0) / 1000,
+    flightAwareMonthlyBudget: Number(env.AEROAPI_MONTHLY_BUDGET ?? 4.5),
     dailyCallLimit: Number(env.DAILY_CALL_LIMIT ?? 150),
     pollMinutes: Number(env.POLL_MINUTES ?? 10),
     watchedCount: Number(n?.n ?? 0),

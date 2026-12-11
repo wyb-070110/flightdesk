@@ -57,3 +57,18 @@ export function shouldPin(f: Flight, now: number): boolean {
   if (!Number.isFinite(dep)) return false;
   return dep - now <= 2 * 3600_000 && now - dep < 3600_000;
 }
+
+/**
+ * 配了 FlightAware 之后，什么时候才值得花 ¥0.5 调飞常准拿细节（登机口 / 值机柜台 / 行李转盘 / 前序航班）：
+ * - 起飞前 3 小时到起飞（含地面延误）：每小时一次，拿值机柜台、登机口和变更
+ * - 落地后转盘还没出来：每 25 分钟一次，转盘出来就停
+ * 其余时间（远期、飞行中、到达后已知转盘）都只用 FlightAware。一班国内航班大约 4–6 次（约 ¥2–3）
+ */
+export function needVariflight(f: Flight, lastVf: number, now: number): boolean {
+  if (f.phase === "cancelled" || f.phase === "departed") return false;
+  if (f.phase === "arrived") return !f.baggageClaim && now - lastVf >= 25 * 60_000;
+  const dep = Date.parse(best(f.departure) ?? "");
+  if (!Number.isFinite(dep)) return false;
+  const hours = (dep - now) / 3600_000;
+  return hours <= 3 && hours > -2 && now - lastVf >= 55 * 60_000;
+}

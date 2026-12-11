@@ -12,6 +12,11 @@
   FCM 消息保留 24 小时、同一航班只留最新一条——飞行中手机没网，落地联网后收到的就是这一条
 - 状态 / 登机口 / 值机柜台 / 行李转盘 / 预计时间 / 前序航班有变化 → 推 ntfy 到手机，同时通过 FCM 推到 FlightDesk 安卓 app（配置了的话）
 - 每天调用飞常准不超过 `DAILY_CALL_LIMIT` 次（按北京时间算天）
+- **两个数据源结合省钱**（可选）：配了 FlightAware AeroAPI key（`AEROAPI_KEY`，Personal 套餐每月 $5 免费）后，
+  日常刷新（远期确认时刻没变、状态、延误、起降时间、飞行中位置）都走 FlightAware；
+  飞常准（¥0.5/次）只在需要细节时调用：起飞前 3 小时内每小时一次（值机柜台 / 登机口），落地后等行李转盘，
+  以及 FlightAware 查不到 / 时刻变了的时候。FlightAware 每月花费上限 `AEROAPI_MONTHLY_BUDGET`（默认 $4.5），超了自动退回飞常准。
+  没配 key 时行为和以前一样，全部走飞常准
 - Mac / 安卓 / Gmail 脚本都通过 `/api/*` 读写（`Authorization: Bearer <口令>`）
 
 ## 第一次部署
@@ -32,6 +37,7 @@ npx wrangler secret put VARIFLIGHT_KEY            # 飞常准 API key
 ## 常用命令（在本目录运行）
 ```bash
 npx wrangler secret put VARIFLIGHT_KEY     # 填飞常准 API key（会提示你粘贴，不会显示在屏幕上）
+npx wrangler secret put AEROAPI_KEY        # 可选：FlightAware AeroAPI key（Personal 套餐），日常刷新改走它
 npx wrangler deploy                        # 改代码后重新部署
 npx wrangler tail                          # 实时看日志
 npx wrangler d1 execute flightdesk --remote --command "SELECT id, last_error FROM flights"
